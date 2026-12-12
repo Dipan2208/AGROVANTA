@@ -1,0 +1,15 @@
+:root {
+  --color-primary: #173f32;
+  --color-primary-dark: #102f26;
+  --color-secondary: #6e8c70;
+  --color-sage: #dce7d8;
+  --color-background: #f7f6ef;
+  --color-surface: #ffffff;
+  --color-text: #202a24;
+  --color-muted: #707970;
+  --color-accent: #bd795a;
+  --color-border: #e3e6dc;
+  --font-serif: Georgia, 'Times New Roman', serif;
+  --font-sans: Inter, Aptos, 'Segoe UI', Arial, sans-serif;
+  --shadow-soft: 0 18px 45px rgba(27, 59, 45, 0.10);
+}

@@ -9,6 +9,8 @@ export default function MainLayout() {
   const location = useLocation()
   const outlet = useOutlet()
   const reduceMotion = useReducedMotion()
+  const isAssistantRoute = location.pathname === '/ask'
+  const isFullWorkspaceRoute = isAssistantRoute || location.pathname === '/plant-health'
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' })
@@ -16,10 +18,11 @@ export default function MainLayout() {
 
   return (
     <LanguageProvider>
-      <Header />
-      <main>
+      {!isAssistantRoute && <Header />}
+      <main className={isAssistantRoute ? 'assistant-route-main' : undefined}>
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
+            className={isAssistantRoute ? 'assistant-route-motion' : undefined}
             key={location.pathname}
             initial={reduceMotion ? false : { opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -30,7 +33,7 @@ export default function MainLayout() {
           </motion.div>
         </AnimatePresence>
       </main>
-      <Footer />
+      {!isFullWorkspaceRoute && <Footer />}
     </LanguageProvider>
   )
 }

@@ -1,173 +1,353 @@
-import { useMemo, useState } from 'react'
-import { ArrowUpRight, Check, ChevronRight, CircleAlert, Search, ShieldCheck, Sprout } from 'lucide-react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  Award,
+  CloudRain,
+  Copy,
+  Download,
+  Droplets,
+  Languages,
+  Leaf,
+  Map,
+  MapPin,
+  Search,
+  ShieldCheck,
+  Sprout,
+  Thermometer,
+  Volume2,
+  VolumeX,
+} from 'lucide-react'
 import Reveal from '../components/common/Reveal'
+import { useLanguage, supportedLanguages } from '../context/LanguageContext'
+import { INDIA_STATE_BY_CODE, INDIA_STATES } from '../data/geography/indiaStates'
+import {
+  ATLAS_CROP_DATA,
+  ATLAS_CROP_NAMES,
+  ATLAS_STATE_NAMES,
+  ATLAS_UI_STRINGS,
+} from '../data/agriculture/atlasCropData'
 
-const crops = [
-  { name: 'Rice', detail: 'Paddy crop' },
-  { name: 'Tomato', detail: 'Vegetable crop' },
-  { name: 'Cotton', detail: 'Fibre crop' },
-  { name: 'Chilli', detail: 'Spice crop' },
-  { name: 'Maize', detail: 'Cereal crop' },
-]
+const IndiaCropMap = lazy(() => import('../components/maps/IndiaCropMap'))
 
-const stages = [
-  'Crop establishment',
-  'Vegetative growth',
-  'Reproductive development',
-  'Maturity & harvest',
-]
+const ATLAS_NAME_BY_STATE_CODE = {
+  35: 'Andaman & Nicobar Islands',
+  38: 'Dadra & Nagar Haveli and Daman & Diu',
+  1: 'Jammu & Kashmir',
+}
+
+const stageIcons = [Leaf, Sprout, Award, Droplets, ShieldCheck, Leaf]
+
+function cropName(crop, language) {
+  if (language === 'en') return crop
+  const entry = ATLAS_CROP_NAMES[crop]
+  if (entry?.[language]) return `${entry[language]} (${crop})`
+  return crop
+}
+
+function stateName(state, language) {
+  return ATLAS_STATE_NAMES[state]?.[language] || state
+}
+
+function advisoryName(crop, language) {
+  if (language === 'en') return crop.advisory
+  return crop[`advisory_${language}`] || crop.advisory
+}
 
 export default function CropAdvisory() {
+  const { language, setLanguage } = useLanguage()
+  const ui = ATLAS_UI_STRINGS[language] || ATLAS_UI_STRINGS.en
+  const [selectedStateName, setSelectedStateName] = useState('Andhra Pradesh')
+  const [selectedStateCode, setSelectedStateCode] = useState('28')
+  const [selectedCropIndex, setSelectedCropIndex] = useState(0)
   const [query, setQuery] = useState('')
-  const [selectedCrop, setSelectedCrop] = useState('Rice')
-  const [selectedStage, setSelectedStage] = useState(stages[0])
+  const [season, setSeason] = useState('ALL')
+  const [isSpeaking, setIsSpeaking] = useState(false)
+  const [notice, setNotice] = useState('')
+  const utteranceRef = useRef(null)
 
-  const filteredCrops = useMemo(
-    () => crops.filter((crop) => crop.name.toLowerCase().includes(query.trim().toLowerCase())),
-    [query],
-  )
+  const stateInfo = ATLAS_CROP_DATA[selectedStateName]
 
-  function chooseCrop(name) {
-    setSelectedCrop(name)
-    setSelectedStage(stages[0])
+  useEffect(() => () => {
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel()
+  }, [])
+
+  const filteredStates = useMemo(() => {
+    const needle = query.trim().toLowerCase()
+    return Object.entries(ATLAS_CROP_DATA).filter(([name, info]) => {
+      const localName = stateName(name, language).toLowerCase()
+      const crops = info.crops.map((item) => `${item.name} ${cropName(item.name, language)}`).join(' ').toLowerCase()
+      const matchesQuery = !needle || name.toLowerCase().includes(needle) || localName.includes(needle) || crops.includes(needle)
+      const matchesSeason = season === 'ALL' || info.crops.some((item) => item.season.toLowerCase().includes(season.toLowerCase()))
+      return matchesQuery && matchesSeason
+    })
+  }, [language, query, season])
+
+  const displayedCrops = useMemo(() => {
+    if (season === 'ALL') return stateInfo.crops
+    const matches = stateInfo.crops.filter((item) => item.season === season)
+    return matches.length ? matches : stateInfo.crops
+  }, [stateInfo, season])
+
+  useEffect(() => {
+    setSelectedCropIndex(0)
+  }, [selectedStateName, season])
+
+  const activeCrop = displayedCrops[Math.min(selectedCropIndex, displayedCrops.length - 1)]
+  const stageLabels = ui.stages
+
+  function selectAtlasState(name, fly = false) {
+    if (!ATLAS_CROP_DATA[name]) return
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel()
+    setIsSpeaking(false)
+    setSelectedStateName(name)
+    setSelectedStateCode(
+      INDIA_STATES.find((state) => {
+        if (name === 'Jammu & Kashmir') return state.code === '1'
+        if (name === 'Andaman & Nicobar Islands') return state.code === '35'
+        if (name === 'Dadra & Nagar Haveli and Daman & Diu') return state.code === '38'
+        return state.name === name
+      })?.code || null,
+    )
   }
 
+  function selectMapState(code) {
+    const existing = INDIA_STATE_BY_CODE.get(String(code))
+    const name = ATLAS_NAME_BY_STATE_CODE[String(code)]
+      || existing?.name
+      || null
+    if (name && ATLAS_CROP_DATA[name]) selectAtlasState(name)
+  }
+
+  function toggleSpeech() {
+    if (!('speechSynthesis' in window)) {
+      setNotice(ui.speechUnsupported)
+      return
+    }
+    if (isSpeaking) {
+      window.speechSynthesis.cancel()
+      setIsSpeaking(false)
+      return
+    }
+    const langCodes = { en: 'en-IN', hi: 'hi-IN', bn: 'bn-IN', te: 'te-IN', ta: 'ta-IN', pa: 'pa-IN' }
+    const utterance = new SpeechSynthesisUtterance(
+      `${stateName(selectedStateName, language)}. ${cropName(activeCrop.name, language)}. ${advisoryName(activeCrop, language)}`,
+    )
+    utterance.lang = langCodes[language] || 'en-IN'
+    utterance.rate = 0.95
+    utterance.onend = () => setIsSpeaking(false)
+    utterance.onerror = () => setIsSpeaking(false)
+    utteranceRef.current = utterance
+    setIsSpeaking(true)
+    window.speechSynthesis.speak(utterance)
+  }
+
+  async function copyRoadmap() {
+    const summary = [
+      `${stateName(selectedStateName, language)} (${selectedStateName}) — ${cropName(activeCrop.name, language)} [${activeCrop.season}]`,
+      `${ui.tempRange}: ${activeCrop.temp} | ${ui.rainfall}: ${activeCrop.rain} | ${ui.soilPh}: ${activeCrop.soil}`,
+      `${ui.recVarieties}: ${activeCrop.varieties.join(', ')}`,
+      `${stageLabels.s1}: ${activeCrop.roadmap.s1}`,
+      `${stageLabels.s2}: ${activeCrop.roadmap.s2}`,
+      `${stageLabels.s3}: ${activeCrop.roadmap.s3}`,
+      `${stageLabels.s4}: ${activeCrop.roadmap.s4}`,
+      `${stageLabels.s5}: ${activeCrop.roadmap.s5}`,
+      `${stageLabels.s6}: ${activeCrop.roadmap.s6}`,
+      `${ui.proTipTitle}: ${advisoryName(activeCrop, language)}`,
+    ].join('\n')
+    try {
+      await navigator.clipboard.writeText(summary)
+      setNotice(ui.copiedToast)
+    } catch {
+      setNotice('Copy is unavailable in this browser.')
+    }
+  }
+
+  function downloadStateJson() {
+    const payload = {
+      verificationStatus: 'reference-atlas-entry',
+      verified: false,
+      state: selectedStateName,
+      localizedName: stateName(selectedStateName, language),
+      data: stateInfo,
+    }
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = `${selectedStateName.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_crop_atlas.json`
+    document.body.appendChild(anchor)
+    anchor.click()
+    anchor.remove()
+    URL.revokeObjectURL(url)
+    setNotice(ui.downloadedToast)
+  }
+
+  const stages = [
+    [stageLabels.s1, activeCrop.roadmap.s1],
+    [stageLabels.s2, activeCrop.roadmap.s2],
+    [stageLabels.s3, activeCrop.roadmap.s3],
+    [stageLabels.s4, activeCrop.roadmap.s4],
+    [stageLabels.s5, activeCrop.roadmap.s5],
+    [stageLabels.s6, activeCrop.roadmap.s6],
+  ]
+
   return (
-    <div className="page inner-page crop-advisory-page">
-      <Reveal as="section" className="page-hero compact crop-hero">
-        <div className="container crop-hero-inner">
+    <div className="page inner-page atlas-page">
+      <section className="atlas-toolbar">
+        <div className="atlas-brand">
+          <span className="atlas-brand-mark"><Map size={21} aria-hidden="true" /></span>
           <div>
-            <p className="eyebrow">CROP INFORMATION · RESEARCH PREVIEW</p>
-            <h1>Guidance starts<br />with good sources.</h1>
-            <p>Explore the crop advisory framework. Crop-specific recommendations will appear only when verified source material is available.</p>
-          </div>
-          <div className="crop-hero-note">
-            <span className="crop-hero-icon"><Sprout size={24} /></span>
-            <p><strong>Source-first by design</strong><br />No unsourced treatments, dosages or seasonal claims.</p>
+            <p>{ui.appTitle}</p>
+            <span>{ui.appSubtitle}</span>
           </div>
         </div>
-      </Reveal>
+        <label className="atlas-search">
+          <Search size={16} />
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={ui.searchPlaceholder}
+          />
+        </label>
+        <select
+          className="atlas-season"
+          value={season}
+          onChange={(event) => setSeason(event.target.value)}
+          aria-label="Filter by season"
+        >
+          <option value="ALL">{ui.allSeasons}</option>
+          <option value="Kharif">Kharif</option>
+          <option value="Rabi">Rabi</option>
+          <option value="Perennial">Perennial</option>
+        </select>
+        <label className="atlas-language" title="Atlas language">
+          <Languages size={16} />
+          <span className="sr-only">Atlas language</span>
+          <select value={language} onChange={(event) => setLanguage(event.target.value)}>
+            {supportedLanguages.map((item) => (
+              <option key={item.code} value={item.code}>{item.nativeName}</option>
+            ))}
+          </select>
+        </label>
+      </section>
 
-      <Reveal as="section" className="container crop-workspace">
-        <div className="crop-selection">
-          <div className="crop-selection-heading">
-            <div>
-              <p className="eyebrow">01 / SELECT A CROP</p>
-              <h2>What are you growing?</h2>
-            </div>
-            <span className="selection-count">{filteredCrops.length} crops</span>
+      {notice && (
+        <div className="atlas-notice" role="status">
+          {notice}
+          <button type="button" onClick={() => setNotice('')} aria-label="Dismiss">×</button>
+        </div>
+      )}
+
+      <main className="atlas-workspace">
+        <aside className="atlas-state-panel">
+          <div className="atlas-panel-heading">
+            <span><MapPin size={15} /> {ui.sidebarHeading}</span>
+            <b>{filteredStates.length}</b>
           </div>
-          <label className="crop-search">
-            <Search size={18} />
-            <span className="sr-only">Search crops</span>
-            <input
-              type="search"
-              placeholder="Search crops"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
+          <div className="atlas-state-list">
+            {filteredStates.map(([name, info]) => (
+              <button
+                type="button"
+                key={name}
+                className={name === selectedStateName ? 'active' : ''}
+                onClick={() => selectAtlasState(name)}
+              >
+                <span>
+                  <strong>{stateName(name, language)}</strong>
+                  <small>{info.type === 'State' ? ui.stateLabel : ui.utLabel}</small>
+                </span>
+                <em>{cropName(info.crops[0].name, language)}</em>
+              </button>
+            ))}
+          </div>
+        </aside>
+
+        <section className="atlas-map-column">
+          <Suspense fallback={<div className="atlas-map-loading">Loading India map…</div>}>
+            <IndiaCropMap
+              cropName={activeCrop.name}
+              selectedStateCode={selectedStateCode}
+              onStateChange={selectMapState}
             />
-            {query && <button type="button" onClick={() => setQuery('')} aria-label="Clear crop search">Clear</button>}
-          </label>
+          </Suspense>
+        </section>
 
-          {filteredCrops.length ? (
-            <div className="crop-choice-grid">
-              {filteredCrops.map((crop, index) => (
+        <aside className="atlas-detail-panel" aria-live="polite">
+          <div className="atlas-detail-heading">
+            <div>
+              <span>{stateInfo.type === 'State' ? ui.stateLabel : ui.utLabel}</span>
+              <h1>{stateName(selectedStateName, language)}</h1>
+              {language !== 'en' && <small>{selectedStateName}</small>}
+            </div>
+            <div className="atlas-actions">
+              <button type="button" onClick={toggleSpeech} aria-label={isSpeaking ? ui.stopBtn : ui.listenBtn}>
+                {isSpeaking ? <VolumeX size={16} /> : <Volume2 size={16} />}
+                <span>{isSpeaking ? ui.stopBtn : ui.listenBtn}</span>
+              </button>
+              <button type="button" onClick={copyRoadmap} aria-label={ui.copyBtn}><Copy size={16} /></button>
+              <button type="button" onClick={downloadStateJson} aria-label={ui.downloadBtn}><Download size={16} /></button>
+            </div>
+          </div>
+
+          <div className="atlas-soils">
+            <b>{ui.dominantSoils}</b>
+            {stateInfo.soils.map((soil) => <span key={soil}>{soil}</span>)}
+          </div>
+
+          <div className="atlas-crop-tabs">
+            <b>{ui.selectCrop}</b>
+            <div>
+              {displayedCrops.map((crop, index) => (
                 <button
                   type="button"
-                  key={crop.name}
-                  className={selectedCrop === crop.name ? 'crop-choice selected' : 'crop-choice'}
-                  aria-pressed={selectedCrop === crop.name}
-                  onClick={() => chooseCrop(crop.name)}
+                  key={`${crop.name}-${index}`}
+                  className={index === selectedCropIndex ? 'active' : ''}
+                  onClick={() => setSelectedCropIndex(index)}
                 >
-                  <span className={`crop-initial crop-initial-${index % 5}`}>{crop.name.slice(0, 1)}</span>
-                  <span className="crop-choice-text"><strong>{crop.name}</strong><small>{crop.detail}</small></span>
-                  {selectedCrop === crop.name ? <Check size={17} /> : <ChevronRight size={17} />}
+                  <span>{cropName(crop.name, language)}</span>
+                  <small>{crop.season}</small>
                 </button>
               ))}
             </div>
-          ) : (
-            <div className="crop-search-empty">
-              <Search size={22} />
-              <strong>No crops match “{query}”</strong>
-              <span>Try Rice, Tomato, Cotton, Chilli or Maize.</span>
-            </div>
-          )}
-        </div>
-
-        <div className="crop-detail">
-          <div className="crop-detail-heading">
-            <div>
-              <p className="eyebrow">CROP PROFILE</p>
-              <h2>{selectedCrop}</h2>
-            </div>
-            <span className="research-pill"><span /> Source review in progress</span>
           </div>
 
-          <div className="crop-content-notice">
-            <CircleAlert size={20} />
-            <div>
-              <strong>Crop-specific guidance is not available yet.</strong>
-              <p>We are preparing this profile for source-verified information. The sections below are a navigation framework, not crop recommendations.</p>
-            </div>
+          <div className="atlas-metrics">
+            <article><Thermometer size={16} /><span>{ui.tempRange}</span><strong>{activeCrop.temp}</strong></article>
+            <article><CloudRain size={16} /><span>{ui.rainfall}</span><strong>{activeCrop.rain}</strong></article>
+            <article><Droplets size={16} /><span>{ui.humidity}</span><strong>{activeCrop.hum}</strong></article>
+            <article><Leaf size={16} /><span>{ui.soilPh}</span><strong>{activeCrop.soil}</strong></article>
           </div>
 
-          <div className="crop-stage-section">
-            <div className="crop-subheading">
-              <span>02</span><h3>Growth-stage framework</h3>
-            </div>
-            <p className="framework-caption">Broad stage labels only. Crop-specific stages and advice require verified references.</p>
-            <div className="stage-tabs" role="tablist" aria-label={`${selectedCrop} growth-stage framework`}>
-              {stages.map((stage, index) => (
-                <button
-                  type="button"
-                  key={stage}
-                  role="tab"
-                  aria-selected={selectedStage === stage}
-                  className={selectedStage === stage ? 'stage-tab active' : 'stage-tab'}
-                  onClick={() => setSelectedStage(stage)}
-                >
-                  <span>{String(index + 1).padStart(2, '0')}</span>{stage}
-                </button>
-              ))}
-            </div>
-            <div className="stage-empty" role="tabpanel">
-              <span className="stage-index">{String(stages.indexOf(selectedStage) + 1).padStart(2, '0')}</span>
-              <div><strong>{selectedStage}</strong><p>Verified {selectedCrop.toLowerCase()} information for this stage has not been added.</p></div>
-            </div>
-          </div>
+          <section className="atlas-varieties">
+            <b><Award size={15} /> {ui.recVarieties}</b>
+            <div>{activeCrop.varieties.map((variety) => <span key={variety}>{variety}</span>)}</div>
+          </section>
 
-          <div className="crop-topic-grid">
-            <article className="crop-topic">
-              <span className="crop-topic-number">03</span>
-              <h3>Common problems</h3>
-              <p>Disease and pest information will be shown after its source and crop relevance have been checked.</p>
-              <span className="topic-status"><ShieldCheck size={14} /> Awaiting verification</span>
-            </article>
-            <article className="crop-topic">
-              <span className="crop-topic-number">04</span>
-              <h3>Preventive practices</h3>
-              <p>No crop-specific preventive practices are published here yet. We will not substitute generic advice.</p>
-              <span className="topic-status"><ShieldCheck size={14} /> Awaiting verification</span>
-            </article>
-          </div>
+          <section className="atlas-advisory">
+            <b>{ui.proTipTitle}</b>
+            <p>{advisoryName(activeCrop, language)}</p>
+          </section>
 
-          <div className="crop-attribution">
-            <div className="attribution-symbol"><ShieldCheck size={19} /></div>
-            <div className="attribution-copy">
-              <span>Source attribution</span>
-              <p>No source has been attached to a {selectedCrop.toLowerCase()} advisory yet. Each factual advisory will identify its source organisation and publication.</p>
-            </div>
-            <a href="https://icar.org.in/en/farmers-corner/introduction" target="_blank" rel="noreferrer">
-              Visit ICAR Farmers Corner <ArrowUpRight size={16} />
-            </a>
-          </div>
-          <p className="crop-source-caveat">ICAR Farmers Corner is a general official resource, not a crop-specific source for the empty sections above.</p>
-        </div>
-      </Reveal>
+          <section className="atlas-roadmap">
+            <h2>{ui.roadmapHeading}</h2>
+            {stages.map(([label, text], index) => {
+              const StageIcon = stageIcons[index]
+              return (
+                <article key={label}>
+                  <StageIcon size={16} />
+                  <div><b>{label}</b><p>{text}</p></div>
+                </article>
+              )
+            })}
+          </section>
+        </aside>
+      </main>
 
-      <Reveal as="section" className="container crop-page-footnote">
-        <ShieldCheck size={18} />
-        <p><strong>Research prototype.</strong> This page does not provide official agricultural advice. For field-specific decisions, consult a qualified agricultural expert or the appropriate local extension service.</p>
+      <Reveal as="div" className="atlas-footnote">
+        <ShieldCheck size={17} />
+        <p>
+          <strong>Research prototype.</strong> The reference atlas is a regional navigation and study aid, not a source-verified treatment recommendation.
+        </p>
       </Reveal>
     </div>
   )

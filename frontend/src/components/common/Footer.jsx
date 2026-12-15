@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import FieldMark from './FieldMark'
+import BrandLogo from './BrandLogo'
 
 export default function Footer() {
   return (
@@ -7,7 +7,7 @@ export default function Footer() {
       <div className="container footer-grid">
         <div>
           <Link className="brand footer-brand" to="/">
-            <span className="brand-mark"><FieldMark /></span>
+            <span className="brand-mark"><BrandLogo /></span>
             <span>AGROVANTA</span>
           </Link>
           <p>An agricultural technology research platform for plant image analysis and source-attributed crop information.</p>
@@ -15,9 +15,9 @@ export default function Footer() {
         <div>
           <h3>Platform</h3>
           <Link to="/">Home</Link>
-          <Link to="/ask">Farmer Assistant</Link>
-          <Link to="/plant-health">Plant Health</Link>
-          <Link to="/crop-advisory">Crop Advisory</Link>
+          <Link to="/ask">Ask AGROVANTA</Link>
+          <Link to="/plant-health">Crop Doctor</Link>
+          <Link to="/crop-advisory">AGROVANTA Atlas</Link>
           <Link to="/knowledge-centre">Knowledge Centre</Link>
         </div>
         <div>

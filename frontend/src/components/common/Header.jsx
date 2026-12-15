@@ -1,16 +1,16 @@
 import { useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
-import { Languages, Menu, X } from 'lucide-react'
+import { Languages, Menu, Stethoscope, X } from 'lucide-react'
 import { supportedLanguages, useLanguage } from '../../context/LanguageContext'
-import FieldMark from './FieldMark'
+import BrandLogo from './BrandLogo'
 
 const links = [
-  ['Home', '/'],
-  ['Plant Health', '/plant-health'],
-  ['Farmer Assistant', '/ask'],
-  ['Crop Advisory', '/crop-advisory'],
-  ['Knowledge Centre', '/knowledge-centre'],
-  ['About', '/about'],
+  { label: 'Home', to: '/' },
+  { label: 'Crop Doctor', to: '/plant-health', Icon: Stethoscope },
+  { label: 'Ask AGROVANTA', to: '/ask' },
+  { label: 'AGROVANTA Atlas', to: '/crop-advisory' },
+  { label: 'Knowledge Centre', to: '/knowledge-centre' },
+  { label: 'About', to: '/about' },
 ]
 
 export default function Header() {
@@ -21,18 +21,21 @@ export default function Header() {
     <header className="site-header">
       <div className="header-inner container">
         <Link className="brand" to="/" aria-label="AGROVANTA home" onClick={() => setOpen(false)}>
-          <span className="brand-mark"><FieldMark /></span>
+          <span className="brand-mark"><BrandLogo /></span>
           <span>AGROVANTA</span>
         </Link>
         <nav className={open ? 'main-nav is-open' : 'main-nav'} aria-label="Primary navigation">
-          {links.map(([label, to]) => (
+          {links.map(({ label, to, Icon }) => (
             <NavLink
               key={to}
               to={to}
               onClick={() => setOpen(false)}
               className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}
             >
-              {label}
+              <span className="nav-link-content">
+                {Icon && <Icon className="nav-link-icon" size={16} strokeWidth={2.1} aria-hidden="true" />}
+                {label}
+              </span>
             </NavLink>
           ))}
           <label className="header-language">
@@ -49,7 +52,6 @@ export default function Header() {
             </select>
           </label>
         </nav>
-        <Link className="header-action" to="/plant-health">Analyse a Plant</Link>
         <button
           className="menu-button"
           type="button"

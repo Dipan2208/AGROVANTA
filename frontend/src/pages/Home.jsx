@@ -2,9 +2,10 @@ import { lazy, Suspense } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight, BookOpen, BrainCircuit, Image, Languages, Leaf, Search, ShieldCheck } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import FieldMark from '../components/common/FieldMark'
+import BrandLogo from '../components/common/BrandLogo'
+import AskAgrovantaIcon from '../components/common/AskAgrovantaIcon'
 
-const FieldLeafScene = lazy(() => import('../components/home/FieldLeafScene'))
+const FieldOrbitScene = lazy(() => import('../components/home/FieldOrbitScene'))
 
 const photo = (id, width = 1400) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${width}&q=88`
 const languageNames = [
@@ -54,12 +55,12 @@ export default function Home() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: reduceMotion ? 0 : 0.55, delay: reduceMotion ? 0 : 0.16 }}
             >
-              AGROVANTA is a research-led agricultural platform combining working plant image analysis
-              with research into multilingual assistance and source-grounded crop information.
+              Ask AGROVANTA brings farming questions into one place, alongside plant image analysis
+              and source-grounded crop information.
             </motion.p>
             <div className="home-hero-actions">
-              <Link className="button primary" to="/plant-health">Analyse Plant Health <ArrowRight size={17} /></Link>
-              <Link className="home-secondary-link" to="/about">Explore AGROVANTA <ArrowRight size={16} /></Link>
+              <Link className="button primary" to="/ask"><AskAgrovantaIcon size={25} /> Ask AGROVANTA <ArrowRight size={17} /></Link>
+              <Link className="button light" to="/plant-health"><Image size={18} /> Open Crop Doctor <ArrowRight size={17} /></Link>
             </div>
             <p className="home-hero-caption"><ShieldCheck size={15} /> Designed to make agricultural knowledge more accessible.</p>
           </div>
@@ -77,11 +78,14 @@ export default function Home() {
               fetchPriority="high"
             />
             <div className="home-visual-shade" />
-            <div className="botanical-scene"><Suspense fallback={null}><FieldLeafScene /></Suspense></div>
+            <div className="botanical-scene">
+              <Suspense fallback={null}><FieldOrbitScene /></Suspense>
+              <BrandLogo className="hero-logo-symbol" />
+            </div>
             <div className="assistant-preview">
               <div className="preview-topline">
-                <span className="preview-brand-mark"><FieldMark /></span>
-                <div><strong>Plant Health Analysis</strong><small>Image-based screening</small></div>
+                <span className="preview-brand-mark"><BrandLogo /></span>
+                <div><strong>Crop Doctor</strong><small>Plant image screening</small></div>
                 <span className="preview-menu-dots" aria-hidden="true">01</span>
               </div>
               <div className="preview-content">
@@ -107,7 +111,7 @@ export default function Home() {
             {languageNames.map(([name, code]) => (
               <span className="language-chip" key={code}><small>{code}</small>{name}</span>
             ))}
-            <p>Language preference can be selected in the Farmer Assistant; automated multilingual replies are a research direction.</p>
+            <p>Language preference can be selected in Ask AGROVANTA; automated multilingual replies are a research direction.</p>
           </div>
         </div>
       </motion.section>
@@ -151,11 +155,11 @@ export default function Home() {
               </div>
               <div className="feature-assistant-copy">
                 <span className="feature-index">01</span>
-                <Languages size={25} />
-                <p className="eyebrow">FARMER ASSISTANT</p>
+                <AskAgrovantaIcon size={32} />
+                <p className="eyebrow">ASK AGROVANTA</p>
                 <h3>A more natural way to ask.</h3>
                 <p>Explore the planned multilingual question experience. The interface accepts a question, but the AI response service is not connected and will not produce an answer.</p>
-                <Link to="/ask">Explore the assistant <ArrowRight size={16} /></Link>
+                <Link to="/ask">Open Ask AGROVANTA <ArrowRight size={16} /></Link>
               </div>
             </motion.article>
 
@@ -164,9 +168,9 @@ export default function Home() {
                 <span className="feature-index">02</span>
                 <Image size={25} />
                 <p className="eyebrow">AVAILABLE NOW</p>
-                <h3>Plant health intelligence.</h3>
+                <h3>Crop Doctor for plant image screening.</h3>
                 <p>Upload an image to review the model's leading class candidates, scores and uncertainty notice.</p>
-                <Link to="/plant-health">Analyse a plant <ArrowRight size={16} /></Link>
+                <Link to="/plant-health">Open Crop Doctor <ArrowRight size={16} /></Link>
               </div>
               <div className="feature-health-image">
                 <img
@@ -181,10 +185,10 @@ export default function Home() {
           <div className="supporting-features">
             <motion.article {...revealProps(reduceMotion)}>
               <span className="feature-index">03</span><BookOpen size={24} />
-              <p className="eyebrow">CROP ADVISORY</p>
+              <p className="eyebrow">AGROVANTA ATLAS</p>
               <h3>Crop information with its source attached.</h3>
               <p>Browse crop profiles and clearly separated source-reviewed information. Crop-specific advice appears only when verified.</p>
-              <Link to="/crop-advisory">Explore crop information <ArrowRight size={15} /></Link>
+              <Link to="/crop-advisory">Explore AGROVANTA Atlas <ArrowRight size={15} /></Link>
             </motion.article>
             <motion.article {...revealProps(reduceMotion, 0.06)}>
               <span className="feature-index">04</span><Search size={24} />
@@ -232,10 +236,9 @@ export default function Home() {
 
       <section className="home-final-cta">
         <div className="container home-final-cta-inner">
-          <div><p className="eyebrow">AGROVANTA · AGRICULTURAL RESEARCH</p><h2>Better farming begins with better information.</h2></div>
-          <div className="home-final-actions">
-            <Link className="button light" to="/ask">Ask AGROVANTA <ArrowRight size={16} /></Link>
-            <Link className="home-light-link" to="/plant-health">Explore Plant Health</Link>
+          <div className="home-final-statement">
+            <span className="home-final-accent" aria-hidden="true" />
+            <h2>Better farming begins with better information.</h2>
           </div>
         </div>
       </section>

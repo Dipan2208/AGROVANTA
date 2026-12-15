@@ -12,3 +12,6 @@ uvicorn
 pydantic
 python-multipart
 requests
+huggingface_hub
+google-genai
+python-dotenv==1.2.4

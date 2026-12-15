@@ -1,16 +1,25 @@
 from __future__ import annotations
 
+import asyncio
+import json
 import logging
+import os
 from contextlib import asynccontextmanager
+from pathlib import Path
 from time import perf_counter
 from typing import AsyncIterator, Literal
 
-from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from fastapi.responses import JSONResponse, StreamingResponse
+from dotenv import load_dotenv
+from pydantic import AliasChoices, BaseModel, Field, field_validator
 from starlette.concurrency import run_in_threadpool
 
+from backend.ai.agent import FarmerAssistant
+from backend.ai.client import AIServiceError, GeminiTextClient
+from backend.ai.schemas import FarmerAIResponse
+from knowledge_base.kcc.retrieval import KCCRetriever
 from ml.image_classifier.inference import (
     MAX_IMAGE_BYTES,
     DiseasePredictor,
@@ -21,10 +30,20 @@ from ml.image_classifier.inference import (
     UnsupportedImageError,
 )
 
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+load_dotenv(PROJECT_ROOT / ".env")
+
 
 APP_NAME = "AGROVANTA"
 APP_VERSION = "0.1.0"
 MAX_UPLOAD_BYTES = MAX_IMAGE_BYTES
+DEFAULT_KCC_DATABASE = (
+    Path(__file__).resolve().parents[1]
+    / "knowledge_base"
+    / "kcc"
+    / "data"
+    / "kcc.sqlite3"
+)
 LOCAL_FRONTEND_ORIGINS = [
     "http://localhost:3000",
     "http://127.0.0.1:3000",
@@ -83,12 +102,153 @@ class ErrorResponse(BaseModel):
     detail: ErrorDetail
 
 
+class ChatMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=1200)
+
+
+class AskRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=800)
+    original_question: str | None = Field(default=None, max_length=800)
+    answer_language: Literal["en", "bn", "hi", "te", "ta", "pa"] | None = Field(
+        default=None,
+        validation_alias=AliasChoices("answer_language", "language"),
+    )
+    query_language: str | None = Field(default=None, max_length=16)
+    crop: str | None = Field(default=None, max_length=100)
+    state: str | None = Field(default=None, max_length=100)
+    district: str | None = Field(default=None, max_length=100)
+    season: str | None = Field(default=None, max_length=40)
+    category: str | None = Field(default=None, max_length=100)
+    query_type: str | None = Field(default=None, max_length=100)
+    conversation_history: list[ChatMessage] = Field(default_factory=list, max_length=12)
+
+    @field_validator("question")
+    @classmethod
+    def question_must_not_be_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Question must contain at least one non-space character.")
+        return value
+
+
+class KCCSourceResponse(BaseModel):
+    organisation: str
+    dataset_title: str
+    dataset_url: str
+    source_url: str
+    attribution: str
+    dataset_revision: str
+    source_snapshot: str
+    dataset_license: str
+    original_source_license: str
+
+
+class KCCCandidateResponse(BaseModel):
+    id: str
+    query: str
+    answer: str | None
+    query_lang: str | None
+    answer_lang: str | None
+    state: str | None
+    district: str | None
+    crop: str | None
+    category: str | None
+    query_type: str | None
+    season: str | None
+    year: int | None
+    month: int | None
+    dup_count: int | None
+    retrieved_at: str
+    source_dataset: str
+    source_record_id: str
+    source_year: int | None
+    source_state: str | None
+    source_district: str | None
+    source_crop: str | None
+    source_query_type: str | None
+    query_language: str | None
+    answer_language: str | None
+    historical: bool
+    verified: bool
+    safety_flags: list[str]
+    licence: str
+    historical_unverified: bool
+    safety_review_required: bool
+    source: KCCSourceResponse
+
+
+class AskResponse(BaseModel):
+    abstained: bool
+    abstention_reason: str | None
+    candidates: list[KCCCandidateResponse]
+    retrieval_method: str = "SQLite FTS5 BM25 with lexical-overlap abstention"
+    notice: str = Field(
+        default=(
+            "KCC responses are historical records, not verified current advice. "
+            "They are not generated or translated by AGROVANTA."
+        )
+    )
+
+
+class ChatStatusResponse(BaseModel):
+    assistant_configured: bool
+
+
+class TranslationRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=1600)
+    source_language: Literal["en", "bn", "hi", "te", "ta", "pa"] | None = None
+    target_language: Literal["en", "bn", "hi", "te", "ta", "pa"]
+
+    @field_validator("text")
+    @classmethod
+    def text_must_not_be_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Text must contain at least one non-space character.")
+        return value
+
+
+class TranslationResponse(BaseModel):
+    translated_text: str
+    target_language: Literal["en", "bn", "hi", "te", "ta", "pa"]
+    machine_translated: Literal[True] = True
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.predictor = None
+    app.state.ai_client = None
+    app.state.farmer_assistant = None
+    kcc_retriever = KCCRetriever(
+        Path(os.getenv("AGROVANTA_KCC_DATABASE", str(DEFAULT_KCC_DATABASE))),
+        enabled=os.getenv("AGROVANTA_KCC_NONCOMMERCIAL_ONLY", "").casefold()
+        == "true",
+    )
+    app.state.kcc_retriever = kcc_retriever
     logger.info("Starting %s", APP_NAME)
     started = False
     try:
+        if os.getenv("GEMINI_API_KEY") and os.getenv("GEMINI_MODEL"):
+            ai_client = None
+            try:
+                ai_client = GeminiTextClient()
+                farmer_assistant = FarmerAssistant(
+                    client=ai_client,
+                    retriever=kcc_retriever,
+                )
+            except Exception:
+                logger.exception("AI chat service could not be initialized")
+                if ai_client is not None:
+                    try:
+                        await ai_client.close()
+                    except Exception:
+                        logger.exception("AI client cleanup after startup failure failed")
+            else:
+                app.state.ai_client = ai_client
+                app.state.farmer_assistant = farmer_assistant
+                logger.info("AI chat service initialized")
+        else:
+            logger.info("AI chat service unavailable: Gemini configuration is incomplete")
+
         try:
             predictor = DiseasePredictor()
         except (InferenceDependencyError, ModelArtifactError):
@@ -110,9 +270,19 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         )
         yield
     finally:
-        app.state.predictor = None
-        if started:
-            logger.info("%s shutdown complete", APP_NAME)
+        ai_client = getattr(app.state, "ai_client", None)
+        try:
+            if ai_client is not None:
+                await ai_client.close()
+        except Exception:
+            logger.exception("AI client shutdown failed")
+        finally:
+            app.state.farmer_assistant = None
+            app.state.ai_client = None
+            app.state.predictor = None
+            app.state.kcc_retriever = None
+            if started:
+                logger.info("%s shutdown complete", APP_NAME)
 
 
 app = FastAPI(
@@ -289,3 +459,369 @@ async def predict(
         ) from exc
     finally:
         await image.close()
+
+
+@app.post(
+    "/api/v1/ask",
+    response_model=AskResponse,
+    summary="Retrieve historical KCC answer candidates",
+    description=(
+        "Searches an explicitly enabled local KCC-Pairs lexical index. It does "
+        "not generate or translate answers. Results are historical, unverified "
+        "records; low-overlap and safety-sensitive requests abstain."
+    ),
+)
+async def ask_agrovanta(
+    request: Request,
+    payload: AskRequest,
+) -> AskResponse:
+    retriever: KCCRetriever | None = getattr(
+        request.app.state,
+        "kcc_retriever",
+        None,
+    )
+    if retriever is None:
+        raise _api_error(
+            503,
+            "retrieval_unavailable",
+            "The agricultural retrieval service is not ready.",
+        )
+
+    result = await run_in_threadpool(
+        retriever.search,
+        payload.question.strip(),
+        answer_language=payload.answer_language,
+        query_language=payload.query_language,
+        crop=payload.crop,
+        state=payload.state,
+        district=payload.district,
+        season=payload.season,
+        category=payload.category,
+        query_type=payload.query_type,
+    )
+    return AskResponse(
+        abstained=result.abstained,
+        abstention_reason=result.abstention_reason,
+        candidates=result.candidates,
+    )
+
+
+@app.get(
+    "/api/v1/chat/status",
+    response_model=ChatStatusResponse,
+    summary="Check assistant configuration",
+)
+async def chat_status(request: Request) -> ChatStatusResponse:
+    return ChatStatusResponse(
+        assistant_configured=getattr(
+            request.app.state,
+            "farmer_assistant",
+            None,
+        ) is not None
+    )
+
+
+@app.post(
+    "/api/v1/crop-doctor/analyze",
+    summary="Analyze an attached plant image for Crop Doctor",
+)
+async def crop_doctor_analyze(
+    request: Request,
+    image: UploadFile | None = File(
+        default=None,
+        description="Optional plant image JPEG, PNG or BMP.",
+    ),
+    question: str = Form(default="", max_length=800),
+    answer_language: Literal["en", "bn", "hi", "te", "ta", "pa"] = Form(
+        default="en"
+    ),
+    candidate_labels: str = Form(default="", max_length=2000),
+    field_context: str = Form(default="", max_length=2000),
+) -> dict[str, object]:
+    client: GeminiTextClient | None = getattr(request.app.state, "ai_client", None)
+    if client is None:
+        raise _api_error(
+            503,
+            "vision_service_unavailable",
+            "The multimodal plant assistance service is not configured or available.",
+        )
+
+    image_bytes: bytes | None = None
+    mime_type = "image/jpeg"
+    if image is not None:
+        image_bytes = await image.read(MAX_UPLOAD_BYTES + 1)
+        if len(image_bytes) > MAX_UPLOAD_BYTES:
+            raise _api_error(
+                413,
+                "upload_too_large",
+                "The uploaded image exceeds the 10 MiB limit.",
+            )
+        mime_type = image.content_type or "image/jpeg"
+        if mime_type not in {"image/jpeg", "image/png", "image/bmp"}:
+            raise _api_error(
+                415,
+                "unsupported_image",
+                "Supported image formats are JPEG, PNG, and BMP.",
+            )
+
+    language_names = {
+        "en": "English",
+        "bn": "Bengali",
+        "hi": "Hindi",
+        "te": "Telugu",
+        "ta": "Tamil",
+        "pa": "Punjabi",
+    }
+    instructions = (
+        "You are AGROVANTA Crop Doctor, an agricultural image and question assistant "
+        f"for Indian farmers. Respond in {language_names[answer_language]}, using clear "
+        "headings and practical, non-alarmist language. "
+        "The plant classifier supplies candidate labels, not a confirmed diagnosis. "
+        "The model image does not establish field-specific certainty. "
+        "Distinguish: (1) likely visual observations, (2) possible crop or disease causes, "
+        "(3) prevention and field checks, and (4) treatment options that require current "
+        "official verification. Do not claim a 90%+ diagnosis or cite ICAR/KVK verification "
+        "unless the response gives an actual source. For pesticide, fungicide or fertilizer "
+        "doses, recommend following the current product label and local ICAR/KVK guidance; "
+        "do not invent a dose or treatment. If evidence is weak or ambiguous, ask specific "
+        "clarifying questions and direct the farmer to a qualified agricultural expert."
+    )
+    user_input = (
+        f"FARMER QUESTION:\n{question.strip() or 'Please inspect this plant image.'}\n\n"
+        f"38-CLASS MODEL CANDIDATES:\n{candidate_labels or 'No candidate labels supplied.'}\n\n"
+        f"FARMER FIELD CONTEXT:\n{field_context or 'Not supplied.'}"
+    )
+
+    try:
+        if image is not None:
+            answer = await client.generate_image_response(
+                instructions=instructions,
+                user_input=user_input,
+                image_bytes=image_bytes or b"",
+                mime_type=mime_type,
+                max_output_tokens=2200,
+            )
+        else:
+            answer = await client.generate_text(
+                instructions=instructions,
+                user_input=user_input,
+                max_output_tokens=2200,
+            )
+    except AIServiceError as exc:
+        logger.warning("Crop Doctor vision generation failed: %s", type(exc).__name__)
+        raise _api_error(
+            503,
+            "crop_doctor_unavailable",
+            "The multimodal response service is temporarily unavailable.",
+        ) from exc
+    finally:
+        if image is not None:
+            await image.close()
+
+    return {
+        "answer": answer,
+        "answer_language": answer_language,
+        "historical": False,
+        "verified": False,
+        "diagnosis_confirmed": False,
+        "machine_generated": True,
+    }
+
+
+@app.post(
+    "/api/v1/translate",
+    response_model=TranslationResponse,
+    summary="Translate a farmer's draft message",
+)
+async def translate_agrovanta(
+    request: Request,
+    payload: TranslationRequest,
+) -> TranslationResponse:
+    client: GeminiTextClient | None = getattr(request.app.state, "ai_client", None)
+    if client is None:
+        raise _api_error(
+            503,
+            "translation_unavailable",
+            "The translation service is not configured or available.",
+        )
+
+    language_names = {
+        "en": "English",
+        "bn": "Bengali",
+        "hi": "Hindi",
+        "te": "Telugu",
+        "ta": "Tamil",
+        "pa": "Punjabi",
+    }
+    target_language = language_names[payload.target_language]
+    source_language = (
+        language_names[payload.source_language]
+        if payload.source_language
+        else None
+    )
+    try:
+        translated_text = await client.generate_text(
+            instructions=(
+                (
+                    f"Translate the user's text faithfully from {source_language} "
+                    f"into {target_language}. "
+                    if source_language
+                    else f"Detect the source language and translate the user's text faithfully into {target_language}. "
+                ) + "Return only the translation, without answering or explaining. "
+                "Preserve the meaning, crop and place names, numbers, units, "
+                "and uncertainty. Do not add or remove agricultural instructions."
+            ),
+            user_input=payload.text.strip(),
+            max_output_tokens=1200,
+        )
+    except AIServiceError as exc:
+        logger.warning("Draft translation service failed: %s", type(exc).__name__)
+        raise _api_error(
+            503,
+            "translation_unavailable",
+            "Translation is temporarily unavailable. Your original text is unchanged.",
+        ) from exc
+
+    return TranslationResponse(
+        translated_text=translated_text,
+        target_language=payload.target_language,
+    )
+
+
+@app.post(
+    "/api/v1/chat",
+    response_model=FarmerAIResponse,
+    summary="Chat with the AI-assisted farmer assistant",
+    description=(
+        "Provides a separate AI-assisted response using the configured text "
+        "service and conservative historical KCC evidence handling."
+    ),
+    responses={
+        503: {
+            "model": ErrorResponse,
+            "description": "The AI chat service is not configured or available.",
+        },
+        500: {
+            "model": ErrorResponse,
+            "description": "The chat response could not be completed.",
+        },
+    },
+)
+async def chat_agrovanta(
+    request: Request,
+    payload: AskRequest,
+) -> FarmerAIResponse:
+    assistant: FarmerAssistant | None = getattr(
+        request.app.state,
+        "farmer_assistant",
+        None,
+    )
+    if assistant is None:
+        raise _api_error(
+            503,
+            "ai_service_unavailable",
+            "The AI chat service is not configured or available.",
+        )
+
+    try:
+        response = await assistant.answer(
+            payload.question.strip(),
+            original_question=payload.original_question,
+            answer_language=payload.answer_language,
+            query_language=payload.query_language,
+            crop=payload.crop,
+            state=payload.state,
+            district=payload.district,
+            season=payload.season,
+            category=payload.category,
+            query_type=payload.query_type,
+            conversation_history=[
+                message.model_dump() for message in payload.conversation_history
+            ],
+        )
+        return FarmerAIResponse.model_validate(response)
+    except Exception as exc:
+        logger.exception("Unexpected AI chat request failure")
+        raise _api_error(
+            500,
+            "ai_chat_failed",
+            "The AI chat request could not be completed.",
+        ) from exc
+
+
+@app.post(
+    "/api/v1/chat/stream",
+    summary="Stream an AGROVANTA chat response",
+    response_class=StreamingResponse,
+)
+async def chat_agrovanta_stream(
+    request: Request,
+    payload: AskRequest,
+) -> StreamingResponse:
+    assistant: FarmerAssistant | None = getattr(
+        request.app.state,
+        "farmer_assistant",
+        None,
+    )
+    if assistant is None:
+        raise _api_error(
+            503,
+            "ai_service_unavailable",
+            "The chat service is not configured or available.",
+        )
+
+    async def event_stream() -> AsyncIterator[str]:
+        events: asyncio.Queue[tuple[str, object] | None] = asyncio.Queue()
+
+        async def publish_token(token: str) -> None:
+            await events.put(("token", {"text": token}))
+
+        async def generate() -> None:
+            try:
+                response = await assistant.answer(
+                    payload.question.strip(),
+                    original_question=payload.original_question,
+                    answer_language=payload.answer_language,
+                    query_language=payload.query_language,
+                    crop=payload.crop,
+                    state=payload.state,
+                    district=payload.district,
+                    season=payload.season,
+                    category=payload.category,
+                    query_type=payload.query_type,
+                    conversation_history=[
+                        message.model_dump() for message in payload.conversation_history
+                    ],
+                    on_token=publish_token,
+                )
+                await events.put(("complete", response.model_dump(mode="json")))
+            except Exception:
+                logger.exception("Unexpected streamed chat request failure")
+                await events.put((
+                    "error",
+                    {"message": "AGROVANTA could not complete this response. Please try again."},
+                ))
+            finally:
+                await events.put(None)
+
+        task = asyncio.create_task(generate())
+        try:
+            while True:
+                item = await events.get()
+                if item is None:
+                    break
+                event_name, data = item
+                yield f"event: {event_name}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+        finally:
+            if not task.done():
+                task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache, no-transform",
+            "X-Accel-Buffering": "no",
+        },
+    )

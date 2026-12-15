@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 
 const LanguageContext = createContext(null)
 
@@ -11,9 +11,32 @@ export const supportedLanguages = [
   { code: 'pa', name: 'Punjabi', nativeName: 'ਪੰਜਾਬੀ' },
 ]
 
+const LANGUAGE_STORAGE_KEY = 'agrovanta-language'
+
+function getInitialLanguage() {
+  try {
+    const storedLanguage = window.localStorage.getItem(LANGUAGE_STORAGE_KEY)
+    return supportedLanguages.some(({ code }) => code === storedLanguage)
+      ? storedLanguage
+      : 'en'
+  } catch (error) {
+    console.warn('Could not read the saved AGROVANTA language preference.', error)
+    return 'en'
+  }
+}
+
 export function LanguageProvider({ children }) {
-  const [language, setLanguage] = useState('en')
+  const [language, setLanguage] = useState(getInitialLanguage)
   const value = useMemo(() => ({ language, setLanguage }), [language])
+
+  useEffect(() => {
+    document.documentElement.lang = language
+    try {
+      window.localStorage.setItem(LANGUAGE_STORAGE_KEY, language)
+    } catch (error) {
+      console.warn('Could not save the AGROVANTA language preference.', error)
+    }
+  }, [language])
 
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>
 }

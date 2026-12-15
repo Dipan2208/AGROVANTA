@@ -1,5 +1,7 @@
 import io
+import os
 import unittest
+from unittest.mock import patch
 
 from PIL import Image
 from starlette.datastructures import UploadFile
@@ -32,24 +34,25 @@ class BackendPredictionIntegrationTests(unittest.IsolatedAsyncioTestCase):
         return UploadFile(filename="plant.png", file=io.BytesIO(buffer.getvalue()))
 
     async def test_prediction_endpoint_uses_real_model_and_abstains(self) -> None:
-        async with lifespan(app):
-            predictor = app.state.predictor
-            self.assertIsNotNone(predictor)
-            upload = self.make_image_upload()
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "", "GEMINI_MODEL": ""}):
+            async with lifespan(app):
+                predictor = app.state.predictor
+                self.assertIsNotNone(predictor)
+                upload = self.make_image_upload()
 
-            response = await predict(self.make_request(), upload)
+                response = await predict(self.make_request(), upload)
 
-            self.assertEqual(len(response["top_k"]), 3)
-            self.assertEqual(response["score_kind"], "uncalibrated_softmax")
-            self.assertTrue(response["abstained"])
-            self.assertIsNone(response["predicted_class"])
-            self.assertTrue(
-                all(
-                    item["label"] in predictor.class_names
-                    for item in response["top_k"]
+                self.assertEqual(len(response["top_k"]), 3)
+                self.assertEqual(response["score_kind"], "uncalibrated_softmax")
+                self.assertTrue(response["abstained"])
+                self.assertIsNone(response["predicted_class"])
+                self.assertTrue(
+                    all(
+                        item["label"] in predictor.class_names
+                        for item in response["top_k"]
+                    )
                 )
-            )
-            self.assertTrue(upload.file.closed)
+                self.assertTrue(upload.file.closed)
 
         self.assertIsNone(app.state.predictor)
 

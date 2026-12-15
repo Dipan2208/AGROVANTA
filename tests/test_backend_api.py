@@ -1,4 +1,5 @@
 import io
+import os
 import threading
 import unittest
 from unittest.mock import patch
@@ -89,16 +90,22 @@ class BackendApiTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_lifespan_loads_predictor_and_releases_it(self) -> None:
         predictor = StubPredictor()
-        with patch("backend.main.DiseasePredictor", return_value=predictor) as loader:
+        with (
+            patch.dict(os.environ, {"GEMINI_API_KEY": "", "GEMINI_MODEL": ""}),
+            patch("backend.main.DiseasePredictor", return_value=predictor) as loader,
+        ):
             async with lifespan(app):
                 self.assertIs(app.state.predictor, predictor)
             self.assertIsNone(app.state.predictor)
         loader.assert_called_once_with()
 
     async def test_lifespan_keeps_model_unready_on_artifact_failure(self) -> None:
-        with patch(
-            "backend.main.DiseasePredictor",
-            side_effect=ModelArtifactError("private path"),
+        with (
+            patch.dict(os.environ, {"GEMINI_API_KEY": "", "GEMINI_MODEL": ""}),
+            patch(
+                "backend.main.DiseasePredictor",
+                side_effect=ModelArtifactError("private path"),
+            ),
         ):
             async with lifespan(app):
                 response = await health(self.make_request())

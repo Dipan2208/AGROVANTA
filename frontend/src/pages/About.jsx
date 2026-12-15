@@ -25,14 +25,14 @@ export default function About() {
         <div className="container about-masthead-grid">
           <div className="about-masthead-copy">
             <p className="eyebrow">ABOUT AGROVANTA · RESEARCH PLATFORM</p>
-            <h1>An intelligent multilingual farmer advisory platform.</h1>
-            <p>AGROVANTA explores how deep learning, language technology and traceable agricultural knowledge could make digital crop support more accessible—while being transparent about what the current prototype can and cannot do.</p>
+            <h1>Research tools for clearer agricultural information.</h1>
+            <p>AGROVANTA brings together Crop Doctor, Ask AGROVANTA and AGROVANTA Atlas. The research explores deep learning and agricultural information while staying transparent about what each prototype tool can and cannot do.</p>
           </div>
           <div className="about-masthead-card">
             <span className="about-card-emblem"><FlaskConical size={26} /></span>
             <span className="about-card-label">RESEARCH FOCUS</span>
             <strong>Field to insight</strong>
-            <p>Exploring how plant image analysis, language technology and traceable agricultural knowledge can work together.</p>
+            <p>Crop Doctor, Ask AGROVANTA and AGROVANTA Atlas bring image screening, questions and crop references into one research platform.</p>
           </div>
         </div>
       </Reveal>
@@ -44,8 +44,8 @@ export default function About() {
         </div>
         <div className="about-motivation-copy">
           <p>Farmers may need to describe symptoms, share an image and find understandable information at the same time. A text interface alone can miss visual clues; an image classifier alone cannot account for a farmer’s wider context.</p>
-          <p>This project studies a connected approach: analyse an image, explore multilingual query processing, and retrieve relevant information from reliable agricultural references. Each part must be evaluated before it can responsibly support an advisory.</p>
-          <Link className="about-inline-link" to="/knowledge-centre">View source-attributed resources <ArrowRight size={16} /></Link>
+          <p>This project connects image screening in Crop Doctor with agricultural questions in Ask AGROVANTA and crop references in AGROVANTA Atlas. These tools help people explore information; they do not replace local expert advice or establish a diagnosis.</p>
+          <Link className="about-inline-link" to="/crop-advisory">Explore AGROVANTA Atlas <ArrowRight size={16} /></Link>
         </div>
       </Reveal>
 
@@ -53,9 +53,9 @@ export default function About() {
         <div className="container implementation-grid">
           <div className="implementation-heading">
             <p className="eyebrow">CURRENT IMPLEMENTATION</p>
-            <h2>A working foundation in image analysis.</h2>
-            <p>The existing prototype exposes a FastAPI image-inference endpoint and a React interface for uploading images and reviewing its candidate results.</p>
-            <Link to="/plant-health" className="about-inline-link">Try plant health analysis <ArrowRight size={16} /></Link>
+            <h2>Crop Doctor screens plant images.</h2>
+            <p>Upload an image to review candidate classes and scores from the experimental image model. Results are not confirmed diagnoses. Ask AGROVANTA and AGROVANTA Atlas provide separate ways to explore agricultural questions and crop references.</p>
+            <Link to="/plant-health" className="about-inline-link">Explore Crop Doctor <ArrowRight size={16} /></Link>
           </div>
           <div className="implementation-facts">
             <article><span className="fact-icon"><Check size={18} /></span><div><strong>MobileNetV2</strong><p>Fine-tuned plant image classifier</p></div></article>

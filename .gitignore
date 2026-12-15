@@ -41,6 +41,7 @@ desktop.ini
 
 # Raw and processed datasets (review before selectively adding)
 datasets/
+knowledge_base/kcc/data/
 
 # Model training checkpoints
 *.ckpt

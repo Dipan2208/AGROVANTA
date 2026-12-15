@@ -11,9 +11,11 @@
   "dependencies": {
     "@vitejs/plugin-react": "latest",
     "framer-motion": "^15.0.2",
+    "leaflet": "^1.9.4",
     "lucide-react": "latest",
     "react": "latest",
     "react-dom": "latest",
+    "react-leaflet": "^5.0.0",
     "react-router-dom": "latest",
     "three": "^0.187.0",
     "vite": "latest"

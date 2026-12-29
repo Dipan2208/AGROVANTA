@@ -1,318 +1,439 @@
-import { useEffect, useRef, useState } from 'react'
-import { AlertTriangle, ArrowLeft, CheckCheck, ImagePlus, Languages, LoaderCircle, Mic, Plus, Send, Sprout, Square } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  AlertTriangle,
+  ArrowLeft,
+  BookOpen,
+  Check,
+  Copy,
+  ImagePlus,
+  Languages,
+  Leaf,
+  LoaderCircle,
+  MapPin,
+  Mic,
+  Plus,
+  Send,
+  SlidersHorizontal,
+  Sparkles,
+  Square,
+  StopCircle,
+  X,
+} from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supportedLanguages, useLanguage } from '../context/LanguageContext'
 import BrandLogo from '../components/common/BrandLogo'
 import { askAgrovanta, checkChatStatus, predictPlantImage, translateAgrovanta } from '../services/api'
 
-const suggestedQuestions = [
-  'What is crop rotation, and why is it important?',
-  'What is the difference between Kharif and Rabi crops?',
-  'Why do plants need sunlight?',
-]
 const MAX_QUESTION_LENGTH = 800
+
+const topicPromptsByLanguage = {
+  en: [
+    { category: 'Plant Science', text: 'Why do plants need sunlight, and how does photosynthesis work?' },
+    { category: 'Cropping Seasons', text: 'What is the difference between Kharif, Rabi, and Zaid crops?' },
+    { category: 'Soil Health', text: 'How can I improve soil fertility and organic matter naturally?' },
+    { category: 'Crop Protection', text: 'Why are my crop leaves turning yellow, and what should I check?' },
+  ],
+  bn: [
+    { category: 'উদ্ভিদ বিজ্ঞান', text: 'গাছের সূর্যালোক কেন প্রয়োজন এবং সালোকসংশ্লেষ কীভাবে কাজ করে?' },
+    { category: 'ফসলের ঋতু', text: 'খরিফ ও রবি ফসলের প্রধান পার্থক্য কী?' },
+    { category: 'মাটির স্বাস্থ্য', text: 'প্রাকৃতিকভাবে মাটির উর্বরতা কীভাবে বাড়ানো যায়?' },
+    { category: 'ফসল সুরক্ষা', text: 'গাছের পাতা হলুদ হয়ে যাওয়ার প্রধান কারণগুলি কী কী?' },
+  ],
+  hi: [
+    { category: 'पादप विज्ञान', text: 'पौधों को धूप क्यों चाहिए और प्रकाश संश्लेषण कैसे होता है?' },
+    { category: 'फसल ऋतुएँ', text: 'खरीफ और रबी फसलों में क्या अंतर है?' },
+    { category: 'मृदा स्वास्थ्य', text: 'मिट्टी की उर्वरता और जैविक कार्बन कैसे बढ़ाएँ?' },
+    { category: 'फसल सुरक्षा', text: 'पौधों की पत्तियाँ पीली क्यों पड़ने लगती हैं?' },
+  ],
+  te: [
+    { category: 'వృక్ష శాస్త్రం', text: 'మొక్కలకు సూర్యకాంతి ఎందుకు అవసరం మరియు కిరణజన్య సంయోగక్రియ ఎలా జరుగుతుంది?' },
+    { category: 'పంట కాలాలు', text: 'ఖరీఫ్ మరియు రబీ పంటల మధ్య తేడా ఏమిటి?' },
+    { category: 'నేల ఆరోగ్యం', text: 'సహజంగా నేల సారాన్ని ఎలా పెంచుకోవచ్చు?' },
+    { category: 'పంట రక్షణ', text: 'పంట ఆకులు పసుపు రంగులోకి మారడానికి కారణాలు ఏమిటి?' },
+  ],
+  ta: [
+    { category: 'தாவர அறிவியல்', text: 'தாவரங்களுக்கு சூரியஒளி ஏன் தேவை, ஒளிச்சேர்க்கை எவ்வாறு நடைபெறுகிறது?' },
+    { category: 'பயிர் பருவங்கள்', text: 'காரீஃப் மற்றும் ரபி பயிர்களுக்கு இடையே உள்ள வேறுபாடு என்ன?' },
+    { category: 'மண் வளம்', text: 'மண்ணின் வளத்தை இயற்கையாக எவ்வாறு மேம்படுத்துவது?' },
+    { category: 'பயிர் பாதுகாப்பு', text: 'பயிர் இலைகள் மஞ்சள் நிறமாக மாறுவதற்கு என்ன காரணங்கள்?' },
+  ],
+  pa: [
+    { category: 'ਪੌਦਾ ਵਿਗਿਆਨ', text: 'ਪੌਦਿਆਂ ਨੂੰ ਧੁੱਪ ਦੀ ਲੋੜ ਕਿਉਂ ਹੈ ਅਤੇ ਪ੍ਰਕਾਸ਼ ਸੰਸ਼ਲੇਸ਼ਣ ਕਿਵੇਂ ਹੁੰਦਾ ਹੈ?' },
+    { category: 'ਫ਼ਸਲੀ ਰੁੱਤਾਂ', text: 'ਖਰੀਫ਼ ਅਤੇ ਹਾੜ੍ਹੀ ਦੀਆਂ ਫ਼ਸਲਾਂ ਵਿੱਚ ਕੀ ਅੰਤਰ ਹੈ?' },
+    { category: 'ਮਿੱਟੀ ਦੀ ਸਿਹਤ', text: 'ਕੁਦਰਤੀ ਤਰੀਕੇ ਨਾਲ ਮਿੱਟੀ ਦੀ ਉਪਜਾਊ ਸ਼ਕਤੀ ਕਿਵੇਂ ਵਧਾਈਏ?' },
+    { category: 'ਫ਼ਸਲ ਸੁਰੱਖਿਆ', text: 'ਫ਼ਸਲ ਦੇ ਪੱਤੇ ਪੀਲੇ ਪੈਣ ਦੇ ਮੁੱਖ ਕਾਰਨ ਕੀ ਹਨ?' },
+  ],
+}
+
 const contextFieldLabels = {
   crop: 'crop',
   state: 'state',
   district: 'district',
   season: 'season or month',
 }
+
 const localizedChat = {
   en: {
-    subtitle: 'Agricultural AI Assistant',
-    newChat: 'New chat',
+    subtitle: 'Multilingual Agricultural NLP Desk',
+    newChat: 'New session',
     connecting: 'Connecting',
-    ready: 'Assistant configured',
+    ready: 'NLP Engine Ready',
     setup: 'Setup required',
     offline: 'Offline',
-    welcome: 'How can I help with your farming question?',
-    welcomeNote: 'Ask in your own words. Replies follow the selected language; important farm decisions should be checked with a qualified agricultural expert.',
-    prompts: suggestedQuestions,
+    welcomeBadge: 'Conversational Agronomy & Plant Science',
+    welcome: 'Ask anything about crops, soil, seasons, or plant health.',
+    welcomeNote: 'Powered by multilingual agricultural NLP across English, Hindi, Bengali, Telugu, Tamil, and Punjabi. Supports follow-up questions, crop context, and leaf photo screening.',
     replyLanguage: 'Reply language',
-    placeholder: 'Type a message',
-    safety: 'Educational information only · verify farm-specific decisions with an expert',
-    retry: 'Try again',
-    sources: 'Sources',
-    safetyNotice: 'Safety notice',
+    placeholder: 'Ask a farming or plant science question… (e.g., "What about rice?")',
+    safety: 'Educational & screening guidance · Always verify chemical doses and local field actions with your KVK',
+    retry: 'Retry',
+    stop: 'Stop',
+    copy: 'Copy',
+    copied: 'Copied',
+    sources: 'References & Sources',
+    safetyNotice: 'Safety boundary',
     serviceNotice: 'Service notice',
-    historical: 'Historical context · unverified',
-    newChatLabel: 'Start a new conversation',
-    sendLabel: 'Send message',
-    waitingLabel: 'Waiting for AGROVANTA',
-    today: 'TODAY',
-    capacity: 'The AI response service is at capacity right now. Your question is kept—please try again shortly.',
-    disconnected: 'Could not reach the backend. Check that it is running, then reload this page.',
-    notConfigured: 'The backend is connected, but the AI assistant is not configured.',
+    historical: 'Includes historical KCC record context (unverified)',
+    newChatLabel: 'Start a new conversation session',
+    sendLabel: 'Send question',
+    waitingLabel: 'Generating response',
+    contextToggle: 'Field Context',
+    cropLabel: 'Crop',
+    cropPlaceholder: 'e.g., Rice, Wheat, Tomato',
+    stateLabel: 'State',
+    statePlaceholder: 'e.g., Andhra Pradesh, Punjab',
+    seasonLabel: 'Season',
+    seasonPlaceholder: 'e.g., Kharif, Rabi, Zaid',
+    clearContext: 'Clear',
+    capacity: 'The AI service is temporarily at capacity. Your question is saved—please retry shortly.',
+    timeout: 'The AI service took too long to respond. Please try again.',
+    disconnected: 'Cannot reach the AGROVANTA backend. Start the FastAPI server and reload.',
+    notConfigured: 'Backend is running, but GEMINI_API_KEY / GEMINI_MODEL is not configured.',
     back: 'Back',
-    addPhoto: 'Analyze a plant photo',
-    photoMessage: 'Plant photo submitted for screening',
-    imageCandidates: 'Image model candidate labels',
+    addPhoto: 'Screen a leaf photo',
+    photoMessage: 'Leaf photo uploaded for visual screening',
+    imageCandidates: 'Top visual classifier candidates',
     imageScore: 'uncalibrated score',
-    imageDisclaimer: 'These are unconfirmed classifier candidates, not a diagnosis. If you ask the assistant, it receives only the candidate label—not the photo—and can give general information, not image-based treatment advice.',
+    imageDisclaimer: 'Screening candidates are uncalibrated and not a confirmed diagnosis. Click below to discuss this candidate with AGROVANTA NLP.',
     imageEmpty: 'No candidate labels were returned.',
-    imageFileType: 'Choose a JPEG, PNG, or BMP image.',
-    imageTooLarge: 'Choose an image smaller than 10 MB.',
+    imageFileType: 'Please upload a JPEG, PNG, or BMP image.',
+    imageTooLarge: 'Please choose an image smaller than 10 MB.',
   },
   bn: {
-    subtitle: 'কৃষি AI সহায়ক',
-    newChat: 'নতুন চ্যাট',
+    subtitle: 'বহুভাষিক কৃষি NLP সহায়ক',
+    newChat: 'নতুন সেশন',
     connecting: 'সংযোগ হচ্ছে',
-    ready: 'সহায়ক কনফিগার করা হয়েছে',
+    ready: 'NLP ইঞ্জিন প্রস্তুত',
     setup: 'সেটআপ প্রয়োজন',
     offline: 'অফলাইন',
-    welcome: 'কৃষি বিষয়ে কীভাবে সাহায্য করতে পারি?',
-    welcomeNote: 'আপনার নিজের ভাষায় প্রশ্ন করুন। নির্বাচিত ভাষায় উত্তর দেওয়া হবে। গুরুত্বপূর্ণ কৃষি সিদ্ধান্ত বিশেষজ্ঞের সঙ্গে যাচাই করুন।',
-    prompts: ['ফসল পর্যায়ক্রম কী এবং কেন গুরুত্বপূর্ণ?', 'খরিফ ও রবি ফসলের পার্থক্য কী?', 'গাছের সূর্যালোক কেন প্রয়োজন?'],
+    welcomeBadge: 'কথোপকথনমূলক কৃষি ও উদ্ভিদ বিজ্ঞান',
+    welcome: 'ফসল, মাটি, ঋতু বা উদ্ভিদের স্বাস্থ্য সম্পর্কে যেকোনো প্রশ্ন করুন।',
+    welcomeNote: 'বাংলা, ইংরেজি, হিন্দি, তেলুগু, তামিল ও পাঞ্জাবি ভাষায় ফলো-আপ প্রশ্ন ও পাতার ছবি পরীক্ষা সমর্থিত।',
     replyLanguage: 'উত্তরের ভাষা',
-    placeholder: 'বার্তা লিখুন',
-    safety: 'শুধু শিক্ষামূলক তথ্য · খামার-সংক্রান্ত সিদ্ধান্ত বিশেষজ্ঞের সঙ্গে যাচাই করুন',
+    placeholder: 'কৃষি বা উদ্ভিদ বিজ্ঞান নিয়ে প্রশ্ন লিখুন…',
+    safety: 'শিক্ষামূলক ও প্রাথমিক তথ্য · রাসায়নিক মাত্রার জন্য স্থানীয় KVK বিশেষজ্ঞের পরামর্শ নিন',
     retry: 'আবার চেষ্টা করুন',
+    stop: 'থামান',
+    copy: 'কপি',
+    copied: 'কপি হয়েছে',
     sources: 'তথ্যসূত্র',
-    safetyNotice: 'সতর্কতা',
+    safetyNotice: 'নিরাপত্তা সীমা',
     serviceNotice: 'পরিষেবা বিজ্ঞপ্তি',
-    historical: 'ঐতিহাসিক তথ্য · যাচাইকৃত নয়',
+    historical: 'ঐতিহাসিক KCC রেকর্ড অন্তর্ভুক্ত (যাচাইকৃত নয়)',
     newChatLabel: 'নতুন কথোপকথন শুরু করুন',
-    sendLabel: 'বার্তা পাঠান',
-    waitingLabel: 'AGROVANTA-এর অপেক্ষায়',
-    today: 'আজ',
-    capacity: 'AI উত্তর পরিষেবা এখন ব্যস্ত। আপনার প্রশ্নটি রাখা হয়েছে—কিছুক্ষণ পর আবার চেষ্টা করুন।',
-    disconnected: 'ব্যাকএন্ডে সংযোগ করা যায়নি। এটি চালু আছে কি না দেখুন, তারপর পৃষ্ঠা আবার লোড করুন।',
-    notConfigured: 'ব্যাকএন্ড সংযুক্ত, কিন্তু AI সহায়ক সেটআপ করা নেই।',
+    sendLabel: 'প্রশ্ন পাঠান',
+    waitingLabel: 'উত্তর তৈরি হচ্ছে',
+    contextToggle: 'ক্ষেতের তথ্য',
+    cropLabel: 'ফসল',
+    cropPlaceholder: 'যেমন: ধান, গম, টমেটো',
+    stateLabel: 'রাজ্য',
+    statePlaceholder: 'যেমন: পশ্চিমবঙ্গ, অন্ধ্রপ্রদেশ',
+    seasonLabel: 'ঋতু',
+    seasonPlaceholder: 'যেমন: খরিফ, রবি',
+    clearContext: 'মুছুন',
+    capacity: 'AI পরিষেবা এখন ব্যস্ত। কিছুক্ষণ পর আবার চেষ্টা করুন।',
+    timeout: 'AI পরিষেবা থেকে উত্তর আসতে বেশি সময় লেগেছে। অনুগ্রহ করে আবার চেষ্টা করুন।',
+    disconnected: 'ব্যাকএন্ডে সংযোগ করা যায়নি। সার্ভার চালু আছে কি না দেখুন।',
+    notConfigured: 'ব্যাকএন্ড সংযুক্ত, কিন্তু AI কী সেটআপ করা নেই।',
     back: 'ফিরে যান',
-    addPhoto: 'গাছের ছবি বিশ্লেষণ করুন',
-    photoMessage: 'গাছের ছবি পরীক্ষার জন্য পাঠানো হয়েছে',
-    imageCandidates: 'ছবি মডেলের সম্ভাব্য লেবেল',
+    addPhoto: 'পাতার ছবি পরীক্ষা করুন',
+    photoMessage: 'প্রাথমিক পরীক্ষার জন্য পাতার ছবি পাঠানো হয়েছে',
+    imageCandidates: 'সম্ভাব্য শ্রেণিবিন্যাস লেবেল',
     imageScore: 'অযাচাইকৃত স্কোর',
-    imageDisclaimer: 'এগুলি নিশ্চিত রোগনির্ণয় নয়। সহায়ককে জিজ্ঞাসা করলে সে শুধু সম্ভাব্য লেবেলটি পায়, ছবিটি নয়; সে সাধারণ তথ্য দিতে পারে, ছবিভিত্তিক চিকিৎসার পরামর্শ নয়।',
-    imageEmpty: 'কোনও সম্ভাব্য লেবেল ফেরত আসেনি।',
-    imageFileType: 'JPEG, PNG বা BMP ছবি বেছে নিন।',
-    imageTooLarge: '১০ MB-এর কম আকারের ছবি বেছে নিন।',
+    imageDisclaimer: 'এগুলি নিশ্চিত রোগনির্ণয় নয়। নিচে ক্লিক করে AGROVANTA-এর সাথে আলোচনা করুন।',
+    imageEmpty: 'কোনও সম্ভাব্য লেবেল পাওয়া যায়নি।',
+    imageFileType: 'JPEG, PNG বা BMP ছবি নির্বাচন করুন।',
+    imageTooLarge: '১০ MB-এর কম আকারের ছবি দিন।',
   },
   hi: {
-    subtitle: 'कृषि AI सहायक',
-    newChat: 'नई चैट',
+    subtitle: 'बहुभाषी कृषि NLP सहायक',
+    newChat: 'नया सत्र',
     connecting: 'कनेक्ट हो रहा है',
-    ready: 'सहायक कॉन्फ़िगर है',
+    ready: 'NLP इंजन तैयार',
     setup: 'सेटअप आवश्यक',
     offline: 'ऑफ़लाइन',
-    welcome: 'खेती से जुड़े किस सवाल में मदद करूँ?',
-    welcomeNote: 'अपनी भाषा में सवाल पूछें। जवाब चुनी गई भाषा में होगा। खेती के महत्वपूर्ण फैसले कृषि विशेषज्ञ से ज़रूर जाँचें।',
-    prompts: ['फसल चक्र क्या है और यह क्यों ज़रूरी है?', 'खरीफ और रबी फसलों में क्या अंतर है?', 'पौधों को धूप क्यों चाहिए?'],
+    welcomeBadge: 'संवादात्मक कृषि एवं पादप विज्ञान',
+    welcome: 'फसल, मिट्टी, मौसम या पौधों की सेहत से जुड़ा कोई भी सवाल पूछें।',
+    welcomeNote: 'हिन्दी, अंग्रेज़ी, बांग्ला, तेलुगु, तमिल और पंजाबी में फॉलो-अप सवालों और पत्ती की फोटो जाँच के साथ।',
     replyLanguage: 'जवाब की भाषा',
-    placeholder: 'संदेश लिखें',
-    safety: 'केवल शैक्षिक जानकारी · खेती के फैसले विशेषज्ञ से जाँचें',
-    retry: 'फिर से कोशिश करें',
-    sources: 'स्रोत',
-    safetyNotice: 'सुरक्षा सूचना',
+    placeholder: 'खेती या पौधों से जुड़ा सवाल लिखें…',
+    safety: 'शैक्षिक मार्गदर्शन · रासायनिक मात्रा और स्थानीय उपचार के लिए KVK विशेषज्ञ से सलाह लें',
+    retry: 'पुनः प्रयास करें',
+    stop: 'रोकें',
+    copy: 'कॉपी',
+    copied: 'कॉपी हो गया',
+    sources: 'संदर्भ और स्रोत',
+    safetyNotice: 'सुरक्षा सीमा',
     serviceNotice: 'सेवा सूचना',
-    historical: 'ऐतिहासिक जानकारी · सत्यापित नहीं',
+    historical: 'ऐतिहासिक KCC रिकॉर्ड शामिल (असत्यापित)',
     newChatLabel: 'नई बातचीत शुरू करें',
-    sendLabel: 'संदेश भेजें',
-    waitingLabel: 'AGROVANTA के जवाब की प्रतीक्षा',
-    today: 'आज',
-    capacity: 'AI सेवा अभी व्यस्त है। आपका सवाल सुरक्षित है—कुछ देर बाद फिर कोशिश करें।',
-    disconnected: 'बैकएंड से कनेक्ट नहीं हो पाया। उसके चलने की जाँच करें और पेज फिर से लोड करें।',
-    notConfigured: 'बैकएंड जुड़ा है, लेकिन AI सहायक कॉन्फ़िगर नहीं है।',
+    sendLabel: 'सवाल भेजें',
+    waitingLabel: 'जवाब तैयार हो रहा है',
+    contextToggle: 'खेत का संदर्भ',
+    cropLabel: 'फसल',
+    cropPlaceholder: 'जैसे: धान, गेहूँ, टमाटर',
+    stateLabel: 'राज्य',
+    statePlaceholder: 'जैसे: पंजाब, उत्तर प्रदेश',
+    seasonLabel: 'ऋतु',
+    seasonPlaceholder: 'जैसे: खरीफ, रबी',
+    clearContext: 'साफ़ करें',
+    capacity: 'AI सेवा अभी व्यस्त है। कृपया थोड़ी देर बाद पुनः प्रयास करें।',
+    timeout: 'AI सेवा को जवाब देने में अधिक समय लगा। कृपया पुनः प्रयास करें।',
+    disconnected: 'बैकएंड से कनेक्ट नहीं हो पा रहा है।',
+    notConfigured: 'बैकएंड जुड़ा है, लेकिन AI कॉन्फ़िगर नहीं है।',
     back: 'वापस',
-    addPhoto: 'पौधे की तस्वीर जाँचें',
-    photoMessage: 'पौधे की तस्वीर जाँच के लिए भेजी गई',
-    imageCandidates: 'इमेज मॉडल के संभावित लेबल',
+    addPhoto: 'पत्ती की फोटो जाँचें',
+    photoMessage: 'जाँच के लिए पत्ती की फोटो भेजी गई',
+    imageCandidates: 'संभावित मॉडल लेबल',
     imageScore: 'अप्रमाणित स्कोर',
-    imageDisclaimer: 'ये अपुष्ट मॉडल परिणाम हैं, निदान नहीं। सहायक से पूछने पर उसे केवल संभावित लेबल मिलता है, तस्वीर नहीं; वह सामान्य जानकारी दे सकता है, तस्वीर के आधार पर उपचार की सलाह नहीं।',
+    imageDisclaimer: 'यह अंतिम निदान नहीं है। इस परिणाम पर चर्चा करने के लिए नीचे क्लिक करें।',
     imageEmpty: 'कोई संभावित लेबल नहीं मिला।',
-    imageFileType: 'JPEG, PNG या BMP तस्वीर चुनें।',
-    imageTooLarge: '10 MB से छोटी तस्वीर चुनें।',
+    imageFileType: 'JPEG, PNG या BMP छवि चुनें।',
+    imageTooLarge: '10 MB से छोटी छवि चुनें।',
   },
   te: {
-    subtitle: 'వ్యవసాయ AI సహాయకుడు',
-    newChat: 'కొత్త చాట్',
+    subtitle: 'బహుభాషా వ్యవసాయ NLP సహాయకుడు',
+    newChat: 'కొత్త సెషన్',
     connecting: 'కనెక్ట్ అవుతోంది',
-    ready: 'సహాయకుడు కాన్ఫిగర్ అయ్యారు',
+    ready: 'NLP సిద్ధంగా ఉంది',
     setup: 'సెటప్ అవసరం',
     offline: 'ఆఫ్‌లైన్',
-    welcome: 'వ్యవసాయం గురించి మీకు ఏ ప్రశ్నలో సహాయం కావాలి?',
-    welcomeNote: 'మీకు నచ్చిన భాషలో అడగండి. ఎంపిక చేసిన భాషలో సమాధానం వస్తుంది. ముఖ్యమైన వ్యవసాయ నిర్ణయాలను నిపుణుడితో నిర్ధారించండి.',
-    prompts: ['పంట మార్పిడి అంటే ఏమిటి, అది ఎందుకు ముఖ్యం?', 'ఖరీఫ్, రబీ పంటల మధ్య తేడా ఏమిటి?', 'మొక్కలకు సూర్యకాంతి ఎందుకు అవసరం?'],
+    welcomeBadge: 'సంభాషణాత్మక వ్యవసాయ & వృక్ష శాస్త్రం',
+    welcome: 'పంటలు, నేల, రుతువులు లేదా మొక్కల ఆరోగ్యం గురించి ఏదైనా అడగండి.',
+    welcomeNote: 'తెలుగు, ఇంగ్లీష్, హిందీ, బెంగాలీ, తమిళం మరియు పంజాబీ భాషలలో అనుబంధ ప్రశ్నలు మరియు ఆకు ఫోటో పరిశీలనతో.',
     replyLanguage: 'సమాధాన భాష',
-    placeholder: 'సందేశం టైప్ చేయండి',
-    safety: 'విద్యాపరమైన సమాచారం మాత్రమే · వ్యవసాయ నిర్ణయాలను నిపుణుడితో నిర్ధారించండి',
+    placeholder: 'వ్యవసాయ ప్రశ్నను టైప్ చేయండి…',
+    safety: 'విద్యాపరమైన సమాచారం · రసాయన మోతాదుల కోసం స్థానిక KVK నిపుణులను సంప్రదించండి',
     retry: 'మళ్లీ ప్రయత్నించండి',
-    sources: 'మూలాలు',
-    safetyNotice: 'భద్రతా సూచన',
+    stop: 'ఆపండి',
+    copy: 'కాపీ',
+    copied: 'కాపీ అయింది',
+    sources: 'ఆధారాలు',
+    safetyNotice: 'భద్రతా పరిమితి',
     serviceNotice: 'సేవా సమాచారం',
-    historical: 'చారిత్రక సమాచారం · ధృవీకరించబడలేదు',
+    historical: 'చారిత్రక KCC రికార్డులు ఉన్నాయి (ధృవీకరించబడలేదు)',
     newChatLabel: 'కొత్త సంభాషణ ప్రారంభించండి',
-    sendLabel: 'సందేశం పంపండి',
-    waitingLabel: 'AGROVANTA సమాధానం కోసం వేచి ఉంది',
-    today: 'ఈరోజు',
-    capacity: 'AI సమాధాన సేవ ప్రస్తుతం అందుబాటులో లేదు. మీ ప్రశ్న అలాగే ఉంది—కొద్దిసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.',
-    disconnected: 'బ్యాకెండ్‌కు కనెక్ట్ కాలేదు. అది నడుస్తోందో చూసి పేజీని మళ్లీ లోడ్ చేయండి.',
-    notConfigured: 'బ్యాకెండ్ కనెక్ట్ అయింది, కానీ AI సహాయకుడు కాన్ఫిగర్ కాలేదు.',
+    sendLabel: 'పంపండి',
+    waitingLabel: 'సమాధానం సిద్ధమవుతోంది',
+    contextToggle: 'పంట వివరాలు',
+    cropLabel: 'పంట',
+    cropPlaceholder: 'ఉదా: వరి, పత్తి, టమోటా',
+    stateLabel: 'రాష్ట్రం',
+    statePlaceholder: 'ఉదా: ఆంధ్రప్రదేశ్, తెలంగాణ',
+    seasonLabel: 'రుతువు',
+    seasonPlaceholder: 'ఉదా: ఖరీఫ్, రబీ',
+    clearContext: 'క్లియర్',
+    capacity: 'AI సేవ ప్రస్తుతం బిజీగా ఉంది. కాసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.',
+    timeout: 'AI సేవ స్పందించడానికి ఎక్కువ సమయం పట్టింది. దయచేసి మళ్లీ ప్రయత్నించండి.',
+    disconnected: 'బ్యాకెండ్‌కు కనెక్ట్ కాలేదు.',
+    notConfigured: 'బ్యాకెండ్ కనెక్ట్ అయింది, కానీ AI కాన్ఫిగర్ కాలేదు.',
     back: 'వెనక్కి',
-    addPhoto: 'మొక్క ఫోటోను విశ్లేషించండి',
-    photoMessage: 'మొక్క ఫోటో పరిశీలన కోసం పంపబడింది',
-    imageCandidates: 'చిత్ర మోడల్ సూచించిన లేబుళ్లు',
+    addPhoto: 'ఆకు ఫోటో పరిశీలించండి',
+    photoMessage: 'పరిశీలన కోసం ఆకు ఫోటో పంపబడింది',
+    imageCandidates: 'సంభావ్య లేబుళ్లు',
     imageScore: 'ధృవీకరించని స్కోరు',
-    imageDisclaimer: 'ఇవి నిర్ధారించని మోడల్ సూచనలు మాత్రమే, నిర్ధారణ కాదు. సహాయకుడిని అడిగితే చిత్రాన్ని కాకుండా సూచించిన లేబుల్‌ను మాత్రమే అందుకుంటాడు; సాధారణ సమాచారం ఇస్తాడు, చిత్రాధారిత చికిత్స సలహా కాదు.',
-    imageEmpty: 'సూచించిన లేబుళ్లు అందలేదు.',
+    imageDisclaimer: 'ఇది నిర్ధారణ కాదు. దీని గురించి AGROVANTAను అడగడానికి క్రింద క్లిక్ చేయండి.',
+    imageEmpty: 'లేబుళ్లు అందలేదు.',
     imageFileType: 'JPEG, PNG లేదా BMP చిత్రాన్ని ఎంచుకోండి.',
     imageTooLarge: '10 MB కంటే చిన్న చిత్రాన్ని ఎంచుకోండి.',
   },
   ta: {
-    subtitle: 'விவசாய AI உதவியாளர்',
-    newChat: 'புதிய உரையாடல்',
+    subtitle: 'பன்மொழி வேளாண் NLP உதவியாளர்',
+    newChat: 'புதிய அமர்வு',
     connecting: 'இணைக்கிறது',
-    ready: 'உதவியாளர் அமைக்கப்பட்டுள்ளார்',
+    ready: 'NLP தயார்',
     setup: 'அமைப்பு தேவை',
     offline: 'இணைப்பு இல்லை',
-    welcome: 'விவசாயக் கேள்வியில் நான் எப்படி உதவலாம்?',
-    welcomeNote: 'உங்கள் மொழியில் கேளுங்கள். தேர்ந்தெடுத்த மொழியில் பதில் வரும். முக்கியமான விவசாய முடிவுகளை நிபுணரிடம் சரிபார்க்கவும்.',
-    prompts: ['பயிர் சுழற்சி என்றால் என்ன, அது ஏன் முக்கியம்?', 'காரீஃப் மற்றும் ரபி பயிர்களின் வேறுபாடு என்ன?', 'தாவரங்களுக்கு சூரியஒளி ஏன் தேவை?'],
+    welcomeBadge: 'உரையாடல் வேளாண்மை & தாவர அறிவியல்',
+    welcome: 'பயிர்கள், மண், பருவங்கள் அல்லது தாவர ஆரோக்கியம் பற்றி எதையும் கேளுங்கள்.',
+    welcomeNote: 'தமிழ், ஆங்கிலம், இந்தி, வங்காளம், தெலுங்கு மற்றும் பஞ்சாபி மொழிகளில் தொடர் கேள்விகள் மற்றும் இலைப் பட ஆய்வுடன்.',
     replyLanguage: 'பதில் மொழி',
-    placeholder: 'செய்தியை உள்ளிடவும்',
-    safety: 'கல்வித் தகவல் மட்டும் · விவசாய முடிவுகளை நிபுணரிடம் சரிபார்க்கவும்',
+    placeholder: 'வேளாண் கேள்வியை உள்ளிடவும்…',
+    safety: 'கல்வித் தகவல் · இரசாயன அளவுகளுக்கு உள்ளூர் KVK நிபுணரை அணுகவும்',
     retry: 'மீண்டும் முயற்சிக்கவும்',
+    stop: 'நிறுத்து',
+    copy: 'நகலெடு',
+    copied: 'நகலெடுக்கப்பட்டது',
     sources: 'ஆதாரங்கள்',
-    safetyNotice: 'பாதுகாப்பு அறிவிப்பு',
+    safetyNotice: 'பாதுகாப்பு வரம்பு',
     serviceNotice: 'சேவை அறிவிப்பு',
-    historical: 'வரலாற்றுத் தகவல் · சரிபார்க்கப்படவில்லை',
+    historical: 'வரலாற்று KCC பதிவுகள் உள்ளன (உறுதிப்படுத்தப்படவில்லை)',
     newChatLabel: 'புதிய உரையாடலைத் தொடங்கவும்',
-    sendLabel: 'செய்தியை அனுப்பவும்',
-    waitingLabel: 'AGROVANTA பதிலுக்காக காத்திருக்கிறது',
-    today: 'இன்று',
-    capacity: 'AI பதில் சேவை இப்போது கிடைக்கவில்லை. உங்கள் கேள்வி பாதுகாக்கப்பட்டுள்ளது—சிறிது நேரம் கழித்து மீண்டும் முயற்சிக்கவும்.',
-    disconnected: 'பின்புற சேவையகத்துடன் இணைக்க முடியவில்லை. அது இயங்குகிறதா எனச் சரிபார்த்து பக்கத்தை மீண்டும் ஏற்றவும்.',
-    notConfigured: 'பின்புற சேவையகம் இணைக்கப்பட்டுள்ளது, ஆனால் AI உதவியாளர் அமைக்கப்படவில்லை.',
+    sendLabel: 'அனுப்பு',
+    waitingLabel: 'பதில் தயாராகிறது',
+    contextToggle: 'பயிர் விவரம்',
+    cropLabel: 'பயிர்',
+    cropPlaceholder: 'எ.கா: நெல், தக்காளி',
+    stateLabel: 'மாநிலம்',
+    statePlaceholder: 'எ.கா: தமிழ்நாடு',
+    seasonLabel: 'பருவம்',
+    seasonPlaceholder: 'எ.கா: காரீஃப், ரபி',
+    clearContext: 'அழி',
+    capacity: 'AI சேவை இப்போது பிஸியாக உள்ளது. சிறிது நேரம் கழித்து முயற்சிக்கவும்.',
+    timeout: 'AI சேவை பதிலளிக்க அதிக நேரம் எடுத்தது. மீண்டும் முயற்சிக்கவும்.',
+    disconnected: 'பின்புற சேவையகத்துடன் இணைக்க முடியவில்லை.',
+    notConfigured: 'பின்புற சேவையகம் இணைக்கப்பட்டுள்ளது, ஆனால் AI அமைக்கப்படவில்லை.',
     back: 'பின்னால்',
-    addPhoto: 'தாவரப் படத்தை ஆய்வு செய்யவும்',
-    photoMessage: 'தாவரப் படம் ஆய்வுக்காக அனுப்பப்பட்டது',
-    imageCandidates: 'பட மாதிரியின் சாத்தியமான குறிச்சொற்கள்',
+    addPhoto: 'இலைப் படத்தை ஆய்வு செய்',
+    photoMessage: 'ஆய்வுக்காக இலைப் படம் அனுப்பப்பட்டது',
+    imageCandidates: 'சாத்தியமான குறிச்சொற்கள்',
     imageScore: 'உறுதிப்படுத்தப்படாத மதிப்பெண்',
-    imageDisclaimer: 'இவை உறுதிப்படுத்தப்படாத மாதிரி முடிவுகள்; நோயறிதல் அல்ல. உதவியாளரிடம் கேட்டால் படத்தை அல்ல, சாத்தியமான குறிச்சொல்லை மட்டுமே பெறும்; பொதுவான தகவல் தரும், படத்தை வைத்து சிகிச்சை ஆலோசனை தராது.',
-    imageEmpty: 'சாத்தியமான குறிச்சொற்கள் எதுவும் வரவில்லை.',
+    imageDisclaimer: 'இது உறுதிப்படுத்தப்பட்ட நோயறிதல் அல்ல. கீழே கிளிக் செய்து AGROVANTA-விடம் கேளுங்கள்.',
+    imageEmpty: 'குறிச்சொற்கள் எதுவும் வரவில்லை.',
     imageFileType: 'JPEG, PNG அல்லது BMP படத்தைத் தேர்ந்தெடுக்கவும்.',
     imageTooLarge: '10 MB-க்கு குறைவான படத்தைத் தேர்ந்தெடுக்கவும்.',
   },
   pa: {
-    subtitle: 'ਖੇਤੀਬਾੜੀ AI ਸਹਾਇਕ',
-    newChat: 'ਨਵੀਂ ਗੱਲਬਾਤ',
+    subtitle: 'ਬਹੁ-ਭਾਸ਼ਾਈ ਖੇਤੀਬਾੜੀ NLP ਸਹਾਇਕ',
+    newChat: 'ਨਵਾਂ ਸੈਸ਼ਨ',
     connecting: 'ਜੁੜ ਰਿਹਾ ਹੈ',
-    ready: 'ਸਹਾਇਕ ਕੌਂਫਿਗਰ ਕੀਤਾ ਹੈ',
+    ready: 'NLP ਇੰਜਣ ਤਿਆਰ',
     setup: 'ਸੈੱਟਅੱਪ ਲੋੜੀਂਦਾ',
     offline: 'ਆਫ਼ਲਾਈਨ',
-    welcome: 'ਖੇਤੀਬਾੜੀ ਦੇ ਕਿਹੜੇ ਸਵਾਲ ਵਿੱਚ ਮਦਦ ਕਰਾਂ?',
-    welcomeNote: 'ਆਪਣੀ ਭਾਸ਼ਾ ਵਿੱਚ ਪੁੱਛੋ। ਜਵਾਬ ਚੁਣੀ ਭਾਸ਼ਾ ਵਿੱਚ ਮਿਲੇਗਾ। ਖੇਤੀ ਦੇ ਅਹਿਮ ਫ਼ੈਸਲੇ ਮਾਹਿਰ ਨਾਲ ਜਾਂਚੋ।',
-    prompts: ['ਫ਼ਸਲ ਚੱਕਰ ਕੀ ਹੈ ਅਤੇ ਇਹ ਕਿਉਂ ਜ਼ਰੂਰੀ ਹੈ?', 'ਖਰੀਫ਼ ਅਤੇ ਹਾੜ੍ਹੀ ਦੀਆਂ ਫ਼ਸਲਾਂ ਵਿੱਚ ਕੀ ਫ਼ਰਕ ਹੈ?', 'ਪੌਦਿਆਂ ਨੂੰ ਧੁੱਪ ਦੀ ਲੋੜ ਕਿਉਂ ਹੈ?'],
+    welcomeBadge: 'ਗੱਲਬਾਤ ਰਾਹੀਂ ਖੇਤੀਬਾੜੀ ਅਤੇ ਪੌਦਾ ਵਿਗਿਆਨ',
+    welcome: 'ਫ਼ਸਲਾਂ, ਮਿੱਟੀ, ਰੁੱਤਾਂ ਜਾਂ ਪੌਦਿਆਂ ਦੀ ਸਿਹਤ ਬਾਰੇ ਕੁਝ ਵੀ ਪੁੱਛੋ।',
+    welcomeNote: 'ਪੰਜਾਬੀ, ਅੰਗਰੇਜ਼ੀ, ਹਿੰਦੀ, ਬੰਗਾਲੀ, ਤੇਲਗੂ ਅਤੇ ਤਾਮਿਲ ਵਿੱਚ ਅਗਲੇ ਸਵਾਲਾਂ ਅਤੇ ਪੱਤੇ ਦੀ ਫੋਟੋ ਜਾਂਚ ਸਮੇਤ।',
     replyLanguage: 'ਜਵਾਬ ਦੀ ਭਾਸ਼ਾ',
-    placeholder: 'ਸੁਨੇਹਾ ਲਿਖੋ',
-    safety: 'ਸਿਰਫ਼ ਸਿੱਖਿਆ ਲਈ ਜਾਣਕਾਰੀ · ਖੇਤੀ ਦੇ ਫ਼ੈਸਲੇ ਮਾਹਿਰ ਨਾਲ ਜਾਂਚੋ',
+    placeholder: 'ਖੇਤੀਬਾੜੀ ਸਵਾਲ ਲਿਖੋ…',
+    safety: 'ਸਿੱਖਿਆ ਲਈ ਜਾਣਕਾਰੀ · ਰਸਾਇਣਕ ਮਾਤਰਾ ਲਈ ਸਥਾਨਕ KVK ਮਾਹਿਰ ਨਾਲ ਸਲਾਹ ਕਰੋ',
     retry: 'ਮੁੜ ਕੋਸ਼ਿਸ਼ ਕਰੋ',
-    sources: 'ਸਰੋਤ',
-    safetyNotice: 'ਸੁਰੱਖਿਆ ਸੂਚਨਾ',
+    stop: 'ਰੋਕੋ',
+    copy: 'ਕਾਪੀ',
+    copied: 'ਕਾਪੀ ਹੋ ਗਿਆ',
+    sources: 'ਹਵਾਲੇ ਅਤੇ ਸਰੋਤ',
+    safetyNotice: 'ਸੁਰੱਖਿਆ ਸੀਮਾ',
     serviceNotice: 'ਸੇਵਾ ਸੂਚਨਾ',
-    historical: 'ਇਤਿਹਾਸਕ ਜਾਣਕਾਰੀ · ਤਸਦੀਕਸ਼ੁਦਾ ਨਹੀਂ',
+    historical: 'ਇਤਿਹਾਸਕ KCC ਰਿਕਾਰਡ ਸ਼ਾਮਲ (ਤਸਦੀਕਸ਼ੁਦਾ ਨਹੀਂ)',
     newChatLabel: 'ਨਵੀਂ ਗੱਲਬਾਤ ਸ਼ੁਰੂ ਕਰੋ',
-    sendLabel: 'ਸੁਨੇਹਾ ਭੇਜੋ',
-    waitingLabel: 'AGROVANTA ਦੇ ਜਵਾਬ ਦੀ ਉਡੀਕ',
-    today: 'ਅੱਜ',
-    capacity: 'AI ਜਵਾਬ ਸੇਵਾ ਇਸ ਵੇਲੇ ਵਿਅਸਤ ਹੈ। ਤੁਹਾਡਾ ਸਵਾਲ ਸੰਭਾਲਿਆ ਹੋਇਆ ਹੈ—ਥੋੜ੍ਹੀ ਦੇਰ ਬਾਅਦ ਮੁੜ ਕੋਸ਼ਿਸ਼ ਕਰੋ।',
-    disconnected: 'ਬੈਕਐਂਡ ਨਾਲ ਜੁੜ ਨਹੀਂ ਸਕੇ। ਇਸ ਦੇ ਚੱਲਣ ਦੀ ਜਾਂਚ ਕਰੋ ਅਤੇ ਪੰਨਾ ਮੁੜ ਲੋਡ ਕਰੋ।',
-    notConfigured: 'ਬੈਕਐਂਡ ਜੁੜਿਆ ਹੈ, ਪਰ AI ਸਹਾਇਕ ਕੌਂਫਿਗਰ ਨਹੀਂ ਹੈ।',
+    sendLabel: 'ਭੇਜੋ',
+    waitingLabel: 'ਜਵਾਬ ਤਿਆਰ ਹੋ ਰਿਹਾ ਹੈ',
+    contextToggle: 'ਖੇਤ ਦਾ ਵੇਰਵਾ',
+    cropLabel: 'ਫ਼ਸਲ',
+    cropPlaceholder: 'ਜਿਵੇਂ: ਝੋਨਾ, ਕਣਕ, ਟਮਾਟਰ',
+    stateLabel: 'ਰਾਜ',
+    statePlaceholder: 'ਜਿਵੇਂ: ਪੰਜਾਬ, ਹਰਿਆਣਾ',
+    seasonLabel: 'ਰੁੱਤ',
+    seasonPlaceholder: 'ਜਿਵੇਂ: ਸਾਉਣੀ, ਹਾੜ੍ਹੀ',
+    clearContext: 'ਸਾਫ਼ ਕਰੋ',
+    capacity: 'AI ਸੇਵਾ ਇਸ ਵੇਲੇ ਵਿਅਸਤ ਹੈ। ਥੋੜ੍ਹੀ ਦੇਰ ਬਾਅਦ ਮੁੜ ਕੋਸ਼ਿਸ਼ ਕਰੋ।',
+    disconnected: 'ਬੈਕਐਂਡ ਨਾਲ ਜੁੜ ਨਹੀਂ ਸਕੇ।',
+    notConfigured: 'ਬੈਕਐਂਡ ਜੁੜਿਆ ਹੈ, ਪਰ AI ਕੌਂਫਿਗਰ ਨਹੀਂ ਹੈ।',
     back: 'ਵਾਪਸ',
-    addPhoto: 'ਪੌਦੇ ਦੀ ਤਸਵੀਰ ਜਾਂਚੋ',
-    photoMessage: 'ਪੌਦੇ ਦੀ ਤਸਵੀਰ ਜਾਂਚ ਲਈ ਭੇਜੀ ਗਈ',
-    imageCandidates: 'ਚਿੱਤਰ ਮਾਡਲ ਦੇ ਸੰਭਾਵੀ ਲੇਬਲ',
+    addPhoto: 'ਪੱਤੇ ਦੀ ਫੋਟੋ ਜਾਂਚੋ',
+    photoMessage: 'ਜਾਂਚ ਲਈ ਪੱਤੇ ਦੀ ਫੋਟੋ ਭੇਜੀ ਗਈ',
+    imageCandidates: 'ਸੰਭਾਵੀ ਮਾਡਲ ਲੇਬਲ',
     imageScore: 'ਅਣਪ੍ਰਮਾਣਿਤ ਸਕੋਰ',
-    imageDisclaimer: 'ਇਹ ਅਣਪੁਸ਼ਟ ਨਤੀਜੇ ਹਨ, ਨਿਦਾਨ ਨਹੀਂ। ਸਹਾਇਕ ਨੂੰ ਪੁੱਛਣ ਤੇ ਉਸਨੂੰ ਤਸਵੀਰ ਨਹੀਂ, ਸਿਰਫ਼ ਸੰਭਾਵੀ ਲੇਬਲ ਮਿਲਦਾ ਹੈ; ਇਹ ਆਮ ਜਾਣਕਾਰੀ ਦੇ ਸਕਦਾ ਹੈ, ਤਸਵੀਰ ਦੇ ਆਧਾਰ ਤੇ ਇਲਾਜ ਦੀ ਸਲਾਹ ਨਹੀਂ।',
-    imageEmpty: 'ਕੋਈ ਸੰਭਾਵੀ ਲੇਬਲ ਵਾਪਸ ਨਹੀਂ ਆਇਆ।',
+    imageDisclaimer: 'ਇਹ ਪੱਕਾ ਨਿਦਾਨ ਨਹੀਂ ਹੈ। ਇਸ ਬਾਰੇ AGROVANTA ਨੂੰ ਪੁੱਛਣ ਲਈ ਹੇਠਾਂ ਕਲਿੱਕ ਕਰੋ।',
+    imageEmpty: 'ਕੋਈ ਲੇਬਲ ਨਹੀਂ ਮਿਲਿਆ।',
     imageFileType: 'JPEG, PNG ਜਾਂ BMP ਤਸਵੀਰ ਚੁਣੋ।',
     imageTooLarge: '10 MB ਤੋਂ ਛੋਟੀ ਤਸਵੀਰ ਚੁਣੋ।',
   },
 }
+
 const localizedVoice = {
   en: {
-    speak: 'Speak',
-    stop: 'Stop recording',
-    speechLanguage: 'Spoken language',
+    speak: 'Voice',
+    stop: 'Stop mic',
+    speechLanguage: 'Spoken',
     translate: 'Translate draft',
     translating: 'Translating…',
-    translated: 'Machine translation · please review before sending',
-    restore: 'Restore original',
-    imageAsk: 'Ask AGROVANTA about this candidate',
-    transcriptTooLong: 'The transcript exceeds the message limit. Shorten it before sending.',
-    translationTooLong: 'The translated draft exceeds the message limit. Shorten the original and try again.',
-    unsupported: 'Voice input is not supported in this browser. You can type your question instead.',
-    error: 'Voice input could not be started. Check microphone permission and try again.',
+    translated: 'Translated draft · review before sending',
+    restore: 'Original',
+    imageAsk: 'Ask AGROVANTA NLP about this candidate',
+    transcriptTooLong: 'Voice transcript exceeds the message limit.',
+    translationTooLong: 'Translated draft exceeds the message limit.',
+    unsupported: 'Voice input is not supported in this browser.',
+    error: 'Could not start voice input. Check microphone permissions.',
   },
   bn: {
-    speak: 'কথা বলুন',
-    stop: 'রেকর্ডিং বন্ধ করুন',
+    speak: 'ভয়েস',
+    stop: 'মাইক বন্ধ',
     speechLanguage: 'কথার ভাষা',
-    translate: 'খসড়া অনুবাদ করুন',
+    translate: 'খসড়া অনুবাদ',
     translating: 'অনুবাদ হচ্ছে…',
-    translated: 'মেশিন অনুবাদ · পাঠানোর আগে দেখে নিন',
-    restore: 'মূল লেখা ফিরিয়ে আনুন',
-    imageAsk: 'এই সম্ভাব্য ফলটি সম্পর্কে AGROVANTA-কে জিজ্ঞাসা করুন',
-    transcriptTooLong: 'লিখিত রূপটি বার্তার সীমা ছাড়িয়েছে। পাঠানোর আগে সংক্ষিপ্ত করুন।',
-    translationTooLong: 'অনূদিত খসড়াটি বার্তার সীমা ছাড়িয়েছে। মূল লেখাটি সংক্ষিপ্ত করে আবার চেষ্টা করুন।',
-    unsupported: 'এই ব্রাউজারে ভয়েস ইনপুট নেই। পরিবর্তে প্রশ্ন লিখুন।',
-    error: 'ভয়েস ইনপুট শুরু করা যায়নি। মাইক্রোফোনের অনুমতি পরীক্ষা করে আবার চেষ্টা করুন।',
+    translated: 'অনূদিত খসড়া',
+    restore: 'মূল লেখা',
+    imageAsk: 'এই লেবেল সম্পর্কে AGROVANTA-কে জিজ্ঞাসা করুন',
+    transcriptTooLong: 'ভয়েস লেখা সীমা ছাড়িয়েছে।',
+    translationTooLong: 'অনূদিত খসড়া সীমা ছাড়িয়েছে।',
+    unsupported: 'এই ব্রাউজারে ভয়েস ইনপুট সমর্থিত নয়।',
+    error: 'মাইক্রোফোন শুরু করা যায়নি।',
   },
   hi: {
-    speak: 'बोलें',
-    stop: 'रिकॉर्डिंग रोकें',
+    speak: 'आवाज़',
+    stop: 'माइक रोकें',
     speechLanguage: 'बोलने की भाषा',
-    translate: 'ड्राफ़्ट अनुवाद करें',
+    translate: 'अनुवाद करें',
     translating: 'अनुवाद हो रहा है…',
-    translated: 'मशीन अनुवाद · भेजने से पहले जाँचें',
-    restore: 'मूल पाठ वापस लें',
-    imageAsk: 'इस संभावित परिणाम के बारे में AGROVANTA से पूछें',
-    transcriptTooLong: 'लिखा हुआ संदेश सीमा से बड़ा है। भेजने से पहले छोटा करें।',
-    translationTooLong: 'अनुवादित मसौदा सीमा से बड़ा है। मूल संदेश छोटा करके फिर कोशिश करें।',
-    unsupported: 'इस ब्राउज़र में वॉइस इनपुट समर्थित नहीं है। सवाल टाइप करें।',
-    error: 'वॉइस इनपुट शुरू नहीं हुआ। माइक्रोफ़ोन अनुमति जाँचकर फिर कोशिश करें।',
+    translated: 'अनुवादित ड्राफ़्ट',
+    restore: 'मूल पाठ',
+    imageAsk: 'इस परिणाम के बारे में AGROVANTA से पूछें',
+    transcriptTooLong: 'वॉइस संदेश सीमा से बड़ा है।',
+    translationTooLong: 'अनुवादित संदेश सीमा से बड़ा है।',
+    unsupported: 'इस ब्राउज़र में वॉइस इनपुट उपलब्ध नहीं है।',
+    error: 'माइक्रोफ़ोन शुरू नहीं हो सका।',
   },
   te: {
-    speak: 'మాట్లాడండి',
-    stop: 'రికార్డింగ్ ఆపండి',
+    speak: 'వాయిస్',
+    stop: 'మైక్ ఆపు',
     speechLanguage: 'మాట్లాడే భాష',
-    translate: 'డ్రాఫ్ట్‌ను అనువదించండి',
+    translate: 'అనువదించు',
     translating: 'అనువదిస్తోంది…',
-    translated: 'యంత్ర అనువాదం · పంపే ముందు పరిశీలించండి',
-    restore: 'అసలు వచనాన్ని తిరిగి పెట్టండి',
-    imageAsk: 'ఈ సంభావ్య ఫలితం గురించి AGROVANTAను అడగండి',
-    transcriptTooLong: 'వాయిస్ వచనం సందేశ పరిమితిని మించింది. పంపే ముందు తగ్గించండి.',
-    translationTooLong: 'అనువదించిన డ్రాఫ్ట్ సందేశ పరిమితిని మించింది. అసలు వచనాన్ని తగ్గించి మళ్లీ ప్రయత్నించండి.',
-    unsupported: 'ఈ బ్రౌజర్‌లో వాయిస్ ఇన్‌పుట్‌కు మద్దతు లేదు. ప్రశ్నను టైప్ చేయండి.',
-    error: 'వాయిస్ ఇన్‌పుట్ ప్రారంభం కాలేదు. మైక్రోఫోన్ అనుమతిని చూసి మళ్లీ ప్రయత్నించండి.',
+    translated: 'అనువదించిన డ్రాఫ్ట్',
+    restore: 'అసలు వచనం',
+    imageAsk: 'దీని గురించి AGROVANTAను అడగండి',
+    transcriptTooLong: 'వాయిస్ వచనం పరిమితిని మించింది.',
+    translationTooLong: 'అనువదించిన డ్రాఫ్ట్ పరిమితిని మించింది.',
+    unsupported: 'ఈ బ్రౌజర్‌లో వాయిస్ ఇన్‌పుట్ లేదు.',
+    error: 'మైక్రోఫోన్ ప్రారంభం కాలేదు.',
   },
   ta: {
-    speak: 'பேசவும்',
-    stop: 'பதிவை நிறுத்தவும்',
+    speak: 'குரல்',
+    stop: 'நிறுத்து',
     speechLanguage: 'பேசும் மொழி',
-    translate: 'வரைவை மொழிபெயர்க்கவும்',
+    translate: 'மொழிபெயர்',
     translating: 'மொழிபெயர்க்கிறது…',
-    translated: 'இயந்திர மொழிபெயர்ப்பு · அனுப்பும் முன் சரிபார்க்கவும்',
-    restore: 'அசல் உரையை மீட்டெடுக்கவும்',
-    imageAsk: 'இந்த சாத்தியமான முடிவைப் பற்றி AGROVANTA-விடம் கேட்கவும்',
-    transcriptTooLong: 'குரல் உரை செய்தி வரம்பை மீறுகிறது. அனுப்புவதற்கு முன் சுருக்கவும்.',
-    translationTooLong: 'மொழிபெயர்க்கப்பட்ட வரைவு செய்தி வரம்பை மீறுகிறது. அசல் உரையைச் சுருக்கி மீண்டும் முயற்சிக்கவும்.',
-    unsupported: 'இந்த உலாவியில் குரல் உள்ளீடு ஆதரிக்கப்படவில்லை. கேள்வியைத் தட்டச்சு செய்யவும்.',
-    error: 'குரல் உள்ளீட்டைத் தொடங்க முடியவில்லை. மைக்ரோஃபோன் அனுமதியைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.',
+    translated: 'மொழிபெயர்க்கப்பட்ட வரைவு',
+    restore: 'அசல் உரை',
+    imageAsk: 'இதைப் பற்றி AGROVANTA-விடம் கேளுங்கள்',
+    transcriptTooLong: 'குரல் உரை வரம்பை மீறுகிறது.',
+    translationTooLong: 'மொழிபெயர்ப்பு வரம்பை மீறுகிறது.',
+    unsupported: 'இந்த உலாவியில் குரல் உள்ளீடு இல்லை.',
+    error: 'மைக்ரோஃபோனைத் தொடங்க முடியவில்லை.',
   },
   pa: {
-    speak: 'ਬੋਲੋ',
-    stop: 'ਰਿਕਾਰਡਿੰਗ ਰੋਕੋ',
+    speak: 'ਆਵਾਜ਼',
+    stop: 'ਮਾਈਕ ਰੋਕੋ',
     speechLanguage: 'ਬੋਲਣ ਦੀ ਭਾਸ਼ਾ',
-    translate: 'ਡਰਾਫ਼ਟ ਦਾ ਅਨੁਵਾਦ ਕਰੋ',
+    translate: 'ਅਨੁਵਾਦ ਕਰੋ',
     translating: 'ਅਨੁਵਾਦ ਹੋ ਰਿਹਾ ਹੈ…',
-    translated: 'ਮਸ਼ੀਨੀ ਅਨੁਵਾਦ · ਭੇਜਣ ਤੋਂ ਪਹਿਲਾਂ ਜਾਂਚੋ',
-    restore: 'ਅਸਲ ਲਿਖਤ ਵਾਪਸ ਲਵੋ',
-    imageAsk: 'ਇਸ ਸੰਭਾਵੀ ਨਤੀਜੇ ਬਾਰੇ AGROVANTA ਨੂੰ ਪੁੱਛੋ',
-    transcriptTooLong: 'ਬੋਲੀ ਲਿਖਤ ਸੁਨੇਹੇ ਦੀ ਹੱਦ ਤੋਂ ਵੱਧ ਹੈ। ਭੇਜਣ ਤੋਂ ਪਹਿਲਾਂ ਛੋਟੀ ਕਰੋ।',
-    translationTooLong: 'ਅਨੁਵਾਦ ਕੀਤਾ ਡਰਾਫ਼ਟ ਸੁਨੇਹੇ ਦੀ ਹੱਦ ਤੋਂ ਵੱਧ ਹੈ। ਅਸਲ ਲਿਖਤ ਛੋਟੀ ਕਰਕੇ ਮੁੜ ਕੋਸ਼ਿਸ਼ ਕਰੋ।',
-    unsupported: 'ਇਸ ਬ੍ਰਾਊਜ਼ਰ ਵਿੱਚ ਆਵਾਜ਼ ਇਨਪੁੱਟ ਸਮਰਥਿਤ ਨਹੀਂ। ਸਵਾਲ ਟਾਈਪ ਕਰੋ।',
-    error: 'ਆਵਾਜ਼ ਇਨਪੁੱਟ ਸ਼ੁਰੂ ਨਹੀਂ ਹੋਇਆ। ਮਾਈਕ੍ਰੋਫ਼ੋਨ ਦੀ ਇਜਾਜ਼ਤ ਜਾਂਚ ਕੇ ਮੁੜ ਕੋਸ਼ਿਸ਼ ਕਰੋ।',
+    translated: 'ਅਨੁਵਾਦਿਤ ਡਰਾਫ਼ਟ',
+    restore: 'ਅਸਲ ਲਿਖਤ',
+    imageAsk: 'ਇਸ ਬਾਰੇ AGROVANTA ਨੂੰ ਪੁੱਛੋ',
+    transcriptTooLong: 'ਆਵਾਜ਼ ਲਿਖਤ ਹੱਦ ਤੋਂ ਵੱਧ ਹੈ।',
+    translationTooLong: 'ਅਨੁਵਾਦਿਤ ਡਰਾਫ਼ਟ ਹੱਦ ਤੋਂ ਵੱਧ ਹੈ।',
+    unsupported: 'ਇਸ ਬ੍ਰਾਊਜ਼ਰ ਵਿੱਚ ਆਵਾਜ਼ ਇਨਪੁੱਟ ਨਹੀਂ ਹੈ।',
+    error: 'ਮਾਈਕ੍ਰੋਫ਼ੋਨ ਸ਼ੁਰੂ ਨਹੀਂ ਹੋਇਆ।',
   },
 }
 
@@ -394,13 +515,6 @@ function messageTime(timestamp) {
   }).format(new Date(timestamp))
 }
 
-function responseLabel(source, capacityError = false) {
-  if (source === 'kcc_historical') return 'historical'
-  if (source === 'clarification') return 'AGROVANTA'
-  if (source === 'abstained') return capacityError ? 'serviceNotice' : 'safetyNotice'
-  return 'AGROVANTA'
-}
-
 function sourceUrl(value) {
   if (!value) return null
   try {
@@ -411,11 +525,43 @@ function sourceUrl(value) {
   }
 }
 
+function isServiceNoticeMessage(text = '') {
+  const lower = text.toLowerCase()
+  return (
+    lower.includes('capacity') ||
+    lower.includes('took too long') ||
+    lower.includes('timed out') ||
+    lower.includes('temporarily unavailable') ||
+    lower.includes('not configured') ||
+    lower.includes('could not connect')
+  )
+}
+
 function displaySafetyNotice(notice, copy) {
-  if (notice?.toLowerCase().includes('temporarily at capacity')) {
+  if (!notice) return notice
+  const lower = notice.toLowerCase()
+  if (lower.includes('temporarily at capacity')) {
     return copy.capacity
   }
+  if (lower.includes('took too long') || lower.includes('timed out')) {
+    return copy.timeout
+  }
   return notice
+}
+
+function formatIntentBadge(nlpMeta) {
+  if (!nlpMeta) return null
+  const parts = []
+  if (nlpMeta.topic && nlpMeta.topic !== 'general_agriculture') {
+    parts.push(nlpMeta.topic.replace(/_/g, ' '))
+  }
+  if (nlpMeta.detected_crops?.length) {
+    parts.push(nlpMeta.detected_crops.join(', '))
+  }
+  if (nlpMeta.is_follow_up) {
+    parts.push('follow-up')
+  }
+  return parts.length ? parts.join(' · ') : null
 }
 
 export default function AskAgrovanta() {
@@ -423,10 +569,13 @@ export default function AskAgrovanta() {
   const { language, setLanguage } = useLanguage()
   const copy = localizedChat[language] || localizedChat.en
   const voiceCopy = localizedVoice[language] || localizedVoice.en
+  const starterPrompts = topicPromptsByLanguage[language] || topicPromptsByLanguage.en
+
   const [query, setQuery] = useState('')
-  const [speechLanguage, setSpeechLanguage] = useState('en')
+  const [speechLanguage, setSpeechLanguage] = useState(language)
   const [turns, setTurns] = useState([])
   const [context, setContext] = useState({ crop: '', state: '', district: '', season: '' })
+  const [showContextBar, setShowContextBar] = useState(false)
   const [nextContextField, setNextContextField] = useState(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isTranslating, setIsTranslating] = useState(false)
@@ -436,12 +585,24 @@ export default function AskAgrovanta() {
   const [translatedDraft, setTranslatedDraft] = useState(null)
   const [streamedAnswer, setStreamedAnswer] = useState('')
   const [serviceStatus, setServiceStatus] = useState('connecting')
+  const [copiedTurnIndex, setCopiedTurnIndex] = useState(null)
+
   const composerRef = useRef(null)
   const imageInputRef = useRef(null)
   const imagePreviewUrlsRef = useRef(new Set())
   const recognitionRef = useRef(null)
+  const abortControllerRef = useRef(null)
   const queryRef = useRef('')
   const transcriptEndRef = useRef(null)
+
+  const activeContextCount = useMemo(
+    () => [context.crop, context.state, context.season].filter((v) => v.trim()).length,
+    [context],
+  )
+
+  useEffect(() => {
+    setSpeechLanguage(language)
+  }, [language])
 
   function updateQuery(value) {
     queryRef.current = value
@@ -466,6 +627,7 @@ export default function AskAgrovanta() {
     imagePreviewUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
     imagePreviewUrlsRef.current.clear()
     recognitionRef.current?.abort()
+    abortControllerRef.current?.abort()
   }, [])
 
   useEffect(() => {
@@ -481,11 +643,24 @@ export default function AskAgrovanta() {
     setContext({ crop: '', state: '', district: '', season: '' })
     setNextContextField(null)
     setStreamedAnswer('')
+    setTranslatedDraft(null)
     composerRef.current?.focus()
+  }
+
+  function stopGeneration() {
+    abortControllerRef.current?.abort()
   }
 
   function returnToPreviousPage() {
     navigate(window.history.state?.idx > 0 ? -1 : '/')
+  }
+
+  function copyAnswerText(text, index) {
+    if (!text) return
+    navigator.clipboard?.writeText(text).then(() => {
+      setCopiedTurnIndex(index)
+      setTimeout(() => setCopiedTurnIndex((current) => (current === index ? null : current)), 1800)
+    }).catch(() => {})
   }
 
   function toggleVoiceInput() {
@@ -569,7 +744,7 @@ export default function AskAgrovanta() {
     const cropNote = context.crop ? ` The crop is ${context.crop}.` : ''
     void sendQuestion(
       `The plant photo classifier returned "${label}" as an unconfirmed candidate. ` +
-      `Can you explain this label in general terms and what additional visual signs should be checked?${cropNote}`,
+      `Can you explain this condition in general terms and what field symptoms I should verify?${cropNote}`,
     )
   }
 
@@ -666,10 +841,15 @@ export default function AskAgrovanta() {
     ])
 
     updateQuery('')
+    setTranslatedDraft(null)
     setIsSubmitting(true)
     setStreamedAnswer('')
     if (nextContextField) setContext(requestContext)
     setNextContextField(null)
+
+    const controller = new AbortController()
+    abortControllerRef.current = controller
+
     setTurns((current) => {
       const next = [...current]
       const turn = {
@@ -694,16 +874,42 @@ export default function AskAgrovanta() {
         ...requestContext,
         conversation_history: conversationHistory.slice(-12),
         onToken: (token) => setStreamedAnswer((current) => current + token),
+        signal: controller.signal,
       })
+
+      if (response.nlp_metadata) {
+        setContext((prev) => ({
+          ...prev,
+          crop: prev.crop || response.nlp_metadata.detected_crops?.[0] || '',
+          season: prev.season || response.nlp_metadata.detected_seasons?.[0] || '',
+        }))
+      }
+
       setTurns((current) => current.map((turn, index) => (
         index === turnIndex ? { ...turn, response, error: null, assistantTime: Date.now() } : turn
       )))
       setNextContextField(response.next_context_field || null)
     } catch (requestError) {
-      setTurns((current) => current.map((turn, index) => (
-        index === turnIndex ? { ...turn, error: requestError.message, assistantTime: Date.now() } : turn
-      )))
+      if (requestError?.name === 'AbortError') {
+        setTurns((current) => current.map((turn, index) => (
+          index === turnIndex
+            ? {
+                ...turn,
+                response: streamedAnswer
+                  ? { answer: streamedAnswer, answer_source: 'ai_general', answer_language: language }
+                  : null,
+                error: streamedAnswer ? null : 'Generation stopped.',
+                assistantTime: Date.now(),
+              }
+            : turn
+        )))
+      } else {
+        setTurns((current) => current.map((turn, index) => (
+          index === turnIndex ? { ...turn, error: requestError.message, assistantTime: Date.now() } : turn
+        )))
+      }
     } finally {
+      abortControllerRef.current = null
       setIsSubmitting(false)
       setStreamedAnswer('')
     }
@@ -717,98 +923,192 @@ export default function AskAgrovanta() {
   const statusText = copy[serviceStatus]
 
   return (
-    <section className="assistant-chat-app" aria-label="AGROVANTA Farmer Assistant">
-      <header className="assistant-chat-header">
-        <button
-          className="assistant-chat-back"
-          type="button"
-          onClick={returnToPreviousPage}
-          aria-label={copy.back}
-          title={copy.back}
-        >
-          <ArrowLeft size={19} />
-          <span>{copy.back}</span>
-        </button>
-        <Link to="/" className="assistant-chat-brand" aria-label="AGROVANTA home">
-          <span className="assistant-chat-brand-mark"><BrandLogo className="assistant-chat-logo" /></span>
-          <span>
-            <strong>AGROVANTA</strong>
-            <small>{copy.subtitle}</small>
-          </span>
-        </Link>
-        <div className={`assistant-chat-status is-${serviceStatus}`} role="status">
-          <span />
-          {statusText}
+    <section className="agro-desk-shell" aria-label="AGROVANTA Farmer NLP Assistant">
+      <header className="agro-desk-topbar">
+        <div className="agro-desk-topbar-left">
+          <button
+            className="agro-desk-icon-btn"
+            type="button"
+            onClick={returnToPreviousPage}
+            aria-label={copy.back}
+            title={copy.back}
+          >
+            <ArrowLeft size={18} />
+            <span>{copy.back}</span>
+          </button>
+
+          <Link to="/" className="agro-desk-identity" aria-label="AGROVANTA home">
+            <span className="agro-desk-logo-wrap"><BrandLogo className="agro-desk-logo" /></span>
+            <div>
+              <strong>AGROVANTA</strong>
+              <small>{copy.subtitle}</small>
+            </div>
+          </Link>
         </div>
-        <button
-          className="assistant-chat-new"
-          type="button"
-          onClick={startNewConversation}
-          disabled={isSubmitting}
-          aria-label={copy.newChatLabel}
-          title="New conversation"
-        >
-          <Plus size={19} />
-          <span>{copy.newChat}</span>
-        </button>
+
+        <div className="agro-desk-topbar-right">
+          <div className={`agro-desk-status is-${serviceStatus}`} role="status">
+            <span className="agro-desk-status-dot" />
+            <span>{statusText}</span>
+          </div>
+
+          <button
+            className={`agro-desk-context-btn ${showContextBar || activeContextCount > 0 ? 'is-active' : ''}`}
+            type="button"
+            onClick={() => setShowContextBar((v) => !v)}
+          >
+            <SlidersHorizontal size={15} />
+            <span>{copy.contextToggle}</span>
+            {activeContextCount > 0 && <em>{activeContextCount}</em>}
+          </button>
+
+          <button
+            className="agro-desk-new-btn"
+            type="button"
+            onClick={startNewConversation}
+            disabled={isSubmitting}
+            aria-label={copy.newChatLabel}
+          >
+            <Plus size={16} />
+            <span>{copy.newChat}</span>
+          </button>
+        </div>
       </header>
 
-      <main className="assistant-chat-body">
-        <div className="assistant-chat-day"><span>{copy.today}</span></div>
-
-        {turns.length === 0 && (
-          <div className="assistant-chat-welcome">
-            <span className="assistant-chat-welcome-mark"><Sprout size={24} /></span>
-            <h1>{copy.welcome}</h1>
-            <p>{copy.welcomeNote}</p>
-            <div className="assistant-chat-prompts" aria-label="Suggested questions">
-              {copy.prompts.map((question) => (
-                <button key={question} type="button" onClick={() => {
-                  updateQuery(question)
-                  composerRef.current?.focus()
-                }}>
-                  {question}
-                </button>
-              ))}
-            </div>
+      {(showContextBar || activeContextCount > 0) && (
+        <div className="agro-desk-context-strip">
+          <div className="agro-desk-context-inner">
+            <label>
+              <Leaf size={14} />
+              <span>{copy.cropLabel}</span>
+              <input
+                type="text"
+                value={context.crop}
+                placeholder={copy.cropPlaceholder}
+                onChange={(e) => setContext((prev) => ({ ...prev, crop: e.target.value }))}
+              />
+            </label>
+            <label>
+              <MapPin size={14} />
+              <span>{copy.stateLabel}</span>
+              <input
+                type="text"
+                value={context.state}
+                placeholder={copy.statePlaceholder}
+                onChange={(e) => setContext((prev) => ({ ...prev, state: e.target.value }))}
+              />
+            </label>
+            <label>
+              <Sparkles size={14} />
+              <span>{copy.seasonLabel}</span>
+              <input
+                type="text"
+                value={context.season}
+                placeholder={copy.seasonPlaceholder}
+                onChange={(e) => setContext((prev) => ({ ...prev, season: e.target.value }))}
+              />
+            </label>
+            {activeContextCount > 0 && (
+              <button
+                type="button"
+                className="agro-desk-context-clear"
+                onClick={() => setContext({ crop: '', state: '', district: '', season: '' })}
+              >
+                <X size={13} /> {copy.clearContext}
+              </button>
+            )}
           </div>
-        )}
+        </div>
+      )}
 
-        {turns.map((turn, index) => {
-          const isImageTurn = turn.kind === 'image'
-          const answer = turn.response?.answer?.trim()
-          const safetyNotice = turn.response?.safety_notice
-          const capacityError = (safetyNotice || turn.error || '').toLowerCase().includes('capacity')
-          const isLatestPending = isSubmitting && index === turns.length - 1
-          const showStream = isLatestPending && streamedAnswer
+      <main className="agro-desk-stream">
+        <div className="agro-desk-stream-inner">
+          {turns.length === 0 && (
+            <div className="agro-desk-hero">
+              <span className="agro-desk-hero-pill">
+                <Sparkles size={14} /> {copy.welcomeBadge}
+              </span>
+              <h1>{copy.welcome}</h1>
+              <p>{copy.welcomeNote}</p>
 
-          return (
-            <article className="assistant-chat-turn" key={`${index}-${turn.userTime}`}>
-              <div className="assistant-chat-user-message">
-                {turn.photoUrl && (
-                  <img className="assistant-chat-photo" src={turn.photoUrl} alt="Uploaded plant for image screening" />
-                )}
-                <p>{turn.question}</p>
-                {turn.photoName && <small className="assistant-chat-photo-name">{turn.photoName}</small>}
-                <small>{messageTime(turn.userTime)} <CheckCheck size={14} aria-label="Sent" /></small>
+              <div className="agro-desk-prompt-grid" aria-label="Suggested agricultural questions">
+                {starterPrompts.map((item) => (
+                  <button
+                    key={item.text}
+                    type="button"
+                    className="agro-desk-prompt-card"
+                    onClick={() => void sendQuestion(item.text)}
+                  >
+                    <span className="agro-desk-prompt-cat">{item.category}</span>
+                    <strong>{item.text}</strong>
+                  </button>
+                ))}
               </div>
-              <div className="assistant-chat-answer-row">
-                <span className="assistant-chat-avatar"><BrandLogo className="assistant-chat-avatar-logo" /></span>
-                <div className="assistant-chat-answer-bubble">
-                  {turn.response && (
-                    <span className={`assistant-chat-answer-label ${turn.response.answer_source === 'abstained' ? 'is-caution' : ''}`}>
-                      {copy[responseLabel(turn.response.answer_source, capacityError)] || responseLabel(turn.response.answer_source, capacityError)}
-                    </span>
-                  )}
-                  {turn.imagePending
-                    ? <span className="assistant-chat-typing" aria-label="Analyzing the image"><i /><i /><i /></span>
-                    : isImageTurn && turn.imageError
-                      ? <p>{turn.imageError}</p>
-                      : isImageTurn && turn.imageResult
-                        ? <div className="assistant-chat-image-result">
+            </div>
+          )}
+
+          {turns.map((turn, index) => {
+            const isImageTurn = turn.kind === 'image'
+            const answer = turn.response?.answer?.trim()
+            const safetyNotice = turn.response?.safety_notice
+            const serviceNotice = isServiceNoticeMessage(safetyNotice || turn.error || '')
+            const isLatestPending = isSubmitting && index === turns.length - 1
+            const showStream = isLatestPending && streamedAnswer
+            const intentTag = formatIntentBadge(turn.response?.nlp_metadata)
+            const renderedText = answer || (showStream ? streamedAnswer : '')
+
+            return (
+              <article className="agro-desk-turn" key={`${index}-${turn.userTime}`}>
+                <div className="agro-desk-query-row">
+                  <div className="agro-desk-query-card">
+                    {turn.photoUrl && (
+                      <img className="agro-desk-query-photo" src={turn.photoUrl} alt="Uploaded leaf for screening" />
+                    )}
+                    <p>{turn.question}</p>
+                    <div className="agro-desk-query-meta">
+                      {turn.photoName && <span>{turn.photoName}</span>}
+                      <time>{messageTime(turn.userTime)}</time>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="agro-desk-response-row">
+                  <div className="agro-desk-response-avatar" aria-hidden="true">
+                    <BrandLogo className="agro-desk-response-logo" />
+                  </div>
+
+                  <div className="agro-desk-response-card">
+                    <div className="agro-desk-response-head">
+                      <span className="agro-desk-response-author">AGROVANTA</span>
+                      {intentTag && <span className="agro-desk-nlp-tag">{intentTag}</span>}
+                      {(turn.response?.answer_source === 'abstained' || (!answer && turn.error)) && (
+                        <span className="agro-desk-caution-tag">
+                          {serviceNotice ? copy.serviceNotice : copy.safetyNotice}
+                        </span>
+                      )}
+                      {renderedText && !isLatestPending && (
+                        <button
+                          type="button"
+                          className="agro-desk-copy-btn"
+                          onClick={() => copyAnswerText(renderedText, index)}
+                          title={copy.copy}
+                        >
+                          {copiedTurnIndex === index ? <Check size={14} /> : <Copy size={14} />}
+                          <span>{copiedTurnIndex === index ? copy.copied : copy.copy}</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="agro-desk-response-body">
+                      {turn.imagePending ? (
+                        <span className="assistant-chat-typing" aria-label="Analyzing the image"><i /><i /><i /></span>
+                      ) : isImageTurn && turn.imageError ? (
+                        <p className="agro-desk-error-text">{turn.imageError}</p>
+                      ) : isImageTurn && turn.imageResult ? (
+                        <div className="assistant-chat-image-result">
                           <strong>{copy.imageCandidates}</strong>
-                          {turn.imageResult.top_k?.length
-                            ? <ul>
+                          {turn.imageResult.top_k?.length ? (
+                            <ul>
                               {turn.imageResult.top_k.map((candidate) => (
                                 <li key={`${candidate.class_index}-${candidate.label}`}>
                                   <span>{candidate.label}</span>
@@ -816,7 +1116,9 @@ export default function AskAgrovanta() {
                                 </li>
                               ))}
                             </ul>
-                            : <p>{copy.imageEmpty}</p>}
+                          ) : (
+                            <p>{copy.imageEmpty}</p>
+                          )}
                           <p className="assistant-chat-image-disclaimer">{copy.imageDisclaimer}</p>
                           {turn.imageResult.top_k?.[0] && (
                             <button
@@ -829,200 +1131,224 @@ export default function AskAgrovanta() {
                             </button>
                           )}
                         </div>
-                        : answer
-                          ? <AssistantMarkdown text={answer} />
-                          : showStream
-                            ? <AssistantMarkdown text={streamedAnswer} />
-                            : isLatestPending
-                              ? <span className="assistant-chat-typing" aria-label="AGROVANTA is responding">
-                                <i /><i /><i />
-                              </span>
-                              : turn.error
-                                ? <p>{turn.error}</p>
-                                : safetyNotice
-                                  ? <p>{displaySafetyNotice(safetyNotice, copy)}</p>
-                                  : turn.response?.follow_up_questions?.[0]
-                                    ? <p>{turn.response.follow_up_questions[0]}</p>
-                                    : <p>No answer was returned for this question.</p>}
-
-                  {turn.response?.historical_references?.length > 0 && (
-                    <p className="assistant-chat-disclaimer">
-                      {copy.historical}
-                    </p>
-                  )}
-                  {turn.response?.sources?.length > 0 && (
-                    <details className="assistant-chat-sources">
-                      <summary>{copy.sources}</summary>
-                      {turn.response.sources.map((source, sourceIndex) => {
-                        const href = sourceUrl(source.url)
-                        const label = source.title || source.source_type || `Source ${sourceIndex + 1}`
-                        return (
-                          <p key={`${label}-${sourceIndex}`}>
-                            {href ? <a href={href} target="_blank" rel="noreferrer">{label}</a> : label}
-                            {source.publication_date && <small> · {source.publication_date}</small>}
-                          </p>
-                        )
-                      })}
-                    </details>
-                  )}
-                  {turn.response?.follow_up_questions?.length > 0 && !turn.response.next_context_field && (
-                    <div className="assistant-chat-followups">
-                      {turn.response.follow_up_questions.map((followUp) => (
-                        <button key={followUp} type="button" disabled={isSubmitting} onClick={() => void sendQuestion(followUp)}>
-                          {followUp}
-                        </button>
-                      ))}
+                      ) : renderedText ? (
+                        <AssistantMarkdown text={renderedText} />
+                      ) : isLatestPending ? (
+                        <span className="assistant-chat-typing" aria-label="AGROVANTA is responding">
+                          <i /><i /><i />
+                        </span>
+                      ) : turn.error ? (
+                        <p className="agro-desk-error-text">{displaySafetyNotice(turn.error, copy)}</p>
+                      ) : safetyNotice ? (
+                        <p>{displaySafetyNotice(safetyNotice, copy)}</p>
+                      ) : turn.response?.follow_up_questions?.[0] ? (
+                        <p>{turn.response.follow_up_questions[0]}</p>
+                      ) : (
+                        <p>No answer was returned for this question.</p>
+                      )}
                     </div>
-                  )}
-                  {(turn.error || (turn.response?.answer_source === 'abstained' && capacityError)) && !isSubmitting && (
-                    !isImageTurn && <button className="assistant-chat-retry" type="button" onClick={() => void sendQuestion(turn.question, index)}>
-                      {copy.retry}
-                    </button>
-                  )}
-                  {turn.imageError && turn.photoFile && !isSubmitting && (
-                    <button className="assistant-chat-retry" type="button" onClick={() => void retryPlantImage(index)}>
-                      {copy.retry}
-                    </button>
-                  )}
-                  {!isLatestPending && (
-                    <small className="assistant-chat-time">{messageTime(turn.assistantTime || turn.userTime)}</small>
-                  )}
+
+                    {turn.response?.historical_references?.length > 0 && (
+                      <p className="agro-desk-historical-note">
+                        <BookOpen size={13} /> {copy.historical}
+                      </p>
+                    )}
+
+                    {turn.response?.sources?.length > 0 && (
+                      <details className="assistant-chat-sources">
+                        <summary>{copy.sources}</summary>
+                        {turn.response.sources.map((source, sourceIndex) => {
+                          const href = sourceUrl(source.url)
+                          const label = source.title || source.source_type || `Source ${sourceIndex + 1}`
+                          return (
+                            <p key={`${label}-${sourceIndex}`}>
+                              {href ? <a href={href} target="_blank" rel="noreferrer">{label}</a> : label}
+                              {source.publication_date && <small> · {source.publication_date}</small>}
+                            </p>
+                          )
+                        })}
+                      </details>
+                    )}
+
+                    {turn.response?.follow_up_questions?.length > 0 && !turn.response.next_context_field && (
+                      <div className="agro-desk-followups">
+                        {turn.response.follow_up_questions.map((followUp) => (
+                          <button
+                            key={followUp}
+                            type="button"
+                            disabled={isSubmitting}
+                            onClick={() => void sendQuestion(followUp)}
+                          >
+                            {followUp}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="agro-desk-response-foot">
+                      {(turn.error || (turn.response?.answer_source === 'abstained' && serviceNotice)) && !isSubmitting && !isImageTurn && (
+                        <button className="assistant-chat-retry" type="button" onClick={() => void sendQuestion(turn.question, index)}>
+                          {copy.retry}
+                        </button>
+                      )}
+                      {turn.imageError && turn.photoFile && !isSubmitting && (
+                        <button className="assistant-chat-retry" type="button" onClick={() => void retryPlantImage(index)}>
+                          {copy.retry}
+                        </button>
+                      )}
+                      {!isLatestPending && (
+                        <time className="agro-desk-time">{messageTime(turn.assistantTime || turn.userTime)}</time>
+                      )}
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </article>
-          )
-        })}
-        <div ref={transcriptEndRef} />
+              </article>
+            )
+          })}
+          <div ref={transcriptEndRef} />
+        </div>
       </main>
 
-      <form className="assistant-chat-composer" onSubmit={submitQuestion}>
-        {nextContextField && (
-          <label className="assistant-chat-context-prompt" htmlFor="farmer-question">
-            {`Please specify the ${contextFieldLabels[nextContextField] || 'requested detail'}.`}
-          </label>
-        )}
-        {serviceStatus === 'offline' && (
-          <p className="assistant-chat-connection-note" role="status">
-            {copy.disconnected} <span>({import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8001'})</span>
-          </p>
-        )}
-        {serviceStatus === 'setup' && (
-          <p className="assistant-chat-connection-note" role="status">
-            {copy.notConfigured}
-          </p>
-        )}
-        <div className="assistant-chat-compose-row">
-          <label className="assistant-chat-language" htmlFor="assistant-language" title="Reply language">
-            <Languages size={18} />
-            <span className="sr-only">{copy.replyLanguage}</span>
-            <select
-              id="assistant-language"
-              value={language}
-              onChange={(event) => setLanguage(event.target.value)}
-              aria-label={copy.replyLanguage}
-            >
-              {supportedLanguages.map((item) => (
-                <option key={item.code} value={item.code}>{item.nativeName}</option>
-              ))}
-            </select>
-          </label>
-          <button
-            className="assistant-chat-attach"
-            type="button"
-            onClick={() => imageInputRef.current?.click()}
-            disabled={isSubmitting}
-            aria-label={copy.addPhoto}
-            title={copy.addPhoto}
-          >
-            <ImagePlus size={19} />
-          </button>
-          <input
-            ref={imageInputRef}
-            className="assistant-chat-file-input"
-            type="file"
-            accept="image/jpeg,image/png,image/bmp"
-            onChange={submitPlantImage}
-            aria-label={copy.addPhoto}
-          />
-          <textarea
-            ref={composerRef}
-            id="farmer-question"
-            value={query}
-            maxLength={MAX_QUESTION_LENGTH}
-            onChange={(event) => updateQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' && !event.shiftKey) {
-                event.preventDefault()
-                event.currentTarget.form?.requestSubmit()
-              }
-            }}
-            disabled={isSubmitting}
-            placeholder={nextContextField
-              ? `Enter the ${contextFieldLabels[nextContextField] || 'requested detail'}...`
-              : copy.placeholder}
-            rows={1}
-            aria-label="Your message"
-          />
-          <button
-            className="assistant-chat-send"
-            type="submit"
-            disabled={isSubmitting || !query.trim()}
-            aria-label={isSubmitting ? copy.waitingLabel : copy.sendLabel}
-          >
-            {isSubmitting ? <LoaderCircle className="assistant-chat-send-spinner" size={21} /> : <Send size={20} />}
-          </button>
-        </div>
-        <div className="assistant-chat-tools">
-          <label className="assistant-chat-spoken-language" htmlFor="assistant-spoken-language">
-            <span>{voiceCopy.speechLanguage}</span>
-            <select
-              id="assistant-spoken-language"
-              value={speechLanguage}
-              onChange={(event) => setSpeechLanguage(event.target.value)}
-              aria-label={voiceCopy.speechLanguage}
-            >
-              {supportedLanguages.map((item) => (
-                <option key={item.code} value={item.code}>{item.nativeName}</option>
-              ))}
-            </select>
-          </label>
-          <button
-            className={`assistant-chat-tool-button ${isRecording ? 'is-recording' : ''}`}
-            type="button"
-            onClick={toggleVoiceInput}
-            disabled={isSubmitting || isTranslating}
-            aria-label={isRecording ? voiceCopy.stop : voiceCopy.speak}
-            title={isRecording ? voiceCopy.stop : voiceCopy.speak}
-          >
-            {isRecording ? <Square size={15} /> : <Mic size={17} />}
-            <span>{isRecording ? voiceCopy.stop : voiceCopy.speak}</span>
-          </button>
-          <button
-            className="assistant-chat-tool-button"
-            type="button"
-            onClick={() => void translateDraft()}
-            disabled={!query.trim() || isSubmitting || isTranslating || speechLanguage === language}
-          >
-            {isTranslating ? <LoaderCircle className="assistant-chat-send-spinner" size={16} /> : <Languages size={17} />}
-            <span>{isTranslating ? voiceCopy.translating : voiceCopy.translate}</span>
-          </button>
-          {translatedDraft && (
-            <>
-              <span className="assistant-chat-translation-note" role="status">{voiceCopy.translated}</span>
+      <footer className="agro-desk-dock">
+        <form className="agro-desk-composer-card" onSubmit={submitQuestion}>
+          {nextContextField && (
+            <label className="assistant-chat-context-prompt" htmlFor="farmer-question">
+              {`Please specify the ${contextFieldLabels[nextContextField] || 'requested detail'}.`}
+            </label>
+          )}
+          {serviceStatus === 'offline' && (
+            <p className="assistant-chat-connection-note" role="status">
+              {copy.disconnected} <span>({import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8001'})</span>
+            </p>
+          )}
+          {serviceStatus === 'setup' && (
+            <p className="assistant-chat-connection-note" role="status">
+              {copy.notConfigured}
+            </p>
+          )}
+
+          <div className="agro-desk-input-wrap">
+            <textarea
+              ref={composerRef}
+              id="farmer-question"
+              value={query}
+              maxLength={MAX_QUESTION_LENGTH}
+              onChange={(event) => updateQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.shiftKey) {
+                  event.preventDefault()
+                  event.currentTarget.form?.requestSubmit()
+                }
+              }}
+              disabled={isSubmitting}
+              placeholder={nextContextField
+                ? `Enter the ${contextFieldLabels[nextContextField] || 'requested detail'}...`
+                : copy.placeholder}
+              rows={2}
+              aria-label="Your message"
+            />
+          </div>
+
+          <div className="agro-desk-toolbar">
+            <div className="agro-desk-toolbar-left">
+              <label className="assistant-chat-language" htmlFor="assistant-language" title={copy.replyLanguage}>
+                <Languages size={15} />
+                <select
+                  id="assistant-language"
+                  value={language}
+                  onChange={(event) => setLanguage(event.target.value)}
+                  aria-label={copy.replyLanguage}
+                >
+                  {supportedLanguages.map((item) => (
+                    <option key={item.code} value={item.code}>{item.nativeName}</option>
+                  ))}
+                </select>
+              </label>
+
               <button
                 className="assistant-chat-tool-button"
                 type="button"
-                onClick={restoreOriginalDraft}
+                onClick={() => imageInputRef.current?.click()}
+                disabled={isSubmitting}
+                aria-label={copy.addPhoto}
+                title={copy.addPhoto}
               >
-                <span>{voiceCopy.restore}</span>
+                <ImagePlus size={15} />
+                <span>Photo</span>
               </button>
-            </>
-          )}
-        </div>
-        {voiceError && <p className="assistant-chat-tool-error" role="alert">{voiceError}</p>}
-        {translationError && <p className="assistant-chat-tool-error" role="alert">{translationError}</p>}
+              <input
+                ref={imageInputRef}
+                className="assistant-chat-file-input"
+                type="file"
+                accept="image/jpeg,image/png,image/bmp"
+                onChange={submitPlantImage}
+                aria-label={copy.addPhoto}
+              />
+
+              <button
+                className={`assistant-chat-tool-button ${isRecording ? 'is-recording' : ''}`}
+                type="button"
+                onClick={toggleVoiceInput}
+                disabled={isSubmitting || isTranslating}
+                aria-label={isRecording ? voiceCopy.stop : voiceCopy.speak}
+              >
+                {isRecording ? <Square size={14} /> : <Mic size={15} />}
+                <span>{isRecording ? voiceCopy.stop : voiceCopy.speak}</span>
+              </button>
+
+              {speechLanguage !== language && (
+                <button
+                  className="assistant-chat-tool-button"
+                  type="button"
+                  onClick={() => void translateDraft()}
+                  disabled={!query.trim() || isSubmitting || isTranslating}
+                >
+                  {isTranslating ? <LoaderCircle className="assistant-chat-send-spinner" size={14} /> : <Languages size={15} />}
+                  <span>{isTranslating ? voiceCopy.translating : voiceCopy.translate}</span>
+                </button>
+              )}
+
+              {translatedDraft && (
+                <>
+                  <span className="assistant-chat-translation-note" role="status">{voiceCopy.translated}</span>
+                  <button className="assistant-chat-tool-button" type="button" onClick={restoreOriginalDraft}>
+                    <span>{voiceCopy.restore}</span>
+                  </button>
+                </>
+              )}
+            </div>
+
+            <div className="agro-desk-toolbar-right">
+              <span className="agro-desk-char-count">{query.length}/{MAX_QUESTION_LENGTH}</span>
+              {isSubmitting ? (
+                <button
+                  className="agro-desk-stop-btn"
+                  type="button"
+                  onClick={stopGeneration}
+                  aria-label={copy.stop}
+                >
+                  <StopCircle size={17} />
+                  <span>{copy.stop}</span>
+                </button>
+              ) : (
+                <button
+                  className="agro-desk-send-btn"
+                  type="submit"
+                  disabled={!query.trim()}
+                  aria-label={copy.sendLabel}
+                >
+                  <span>{copy.sendLabel}</span>
+                  <Send size={16} />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {voiceError && <p className="assistant-chat-tool-error" role="alert">{voiceError}</p>}
+          {translationError && <p className="assistant-chat-tool-error" role="alert">{translationError}</p>}
+        </form>
         <p className="assistant-chat-safety"><AlertTriangle size={13} /> {copy.safety}</p>
-      </form>
+      </footer>
     </section>
   )
 }

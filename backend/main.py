@@ -91,6 +91,19 @@ class PredictionResponse(BaseModel):
     top_k: list[TopPredictionResponse] = Field(
         description="Top model candidates; these are not confirmed diagnoses."
     )
+    quality_warnings: list[str] = Field(default_factory=list)
+    ood_suspected: bool = False
+    max_score: float | None = None
+    entropy: float | None = None
+    inference_ms: float = Field(description="Image inference time in milliseconds.")
+
+
+class EvaluationStatsResponse(BaseModel):
+    model_name: str
+    dataset: str
+    split: str
+    metrics: dict[str, float | int]
+    limitations: str
 
 
 class ErrorDetail(BaseModel):
@@ -423,7 +436,7 @@ async def predict(
             "Prediction request completed in %.1f ms",
             (perf_counter() - started_at) * 1000,
         )
-        return result.to_dict()
+        return {**result.to_dict(), "inference_ms": round((perf_counter() - started_at) * 1000, 2)}
     except HTTPException:
         raise
     except UnsupportedImageError as exc:
@@ -459,6 +472,23 @@ async def predict(
         ) from exc
     finally:
         await image.close()
+
+
+@app.get("/api/v1/inference/stats", response_model=EvaluationStatsResponse,
+         summary="Held-out classifier evaluation statistics")
+async def inference_stats() -> EvaluationStatsResponse:
+    metrics_path = PROJECT_ROOT / "experiments" / "evaluation" / "test_metrics.json"
+    try:
+        metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise _api_error(503, "evaluation_stats_unavailable", "Saved evaluation statistics are unavailable.") from exc
+    return EvaluationStatsResponse(
+        model_name="Fine-tuned MobileNetV2",
+        dataset="PlantVillage",
+        split="held-out test split",
+        metrics=metrics,
+        limitations="Offline held-out dataset evaluation; not a measure of field performance. Softmax scores are uncalibrated.",
+    )
 
 
 @app.post(
@@ -576,15 +606,14 @@ async def crop_doctor_analyze(
         "You are AGROVANTA Crop Doctor, an agricultural image and question assistant "
         f"for Indian farmers. Respond in {language_names[answer_language]}, using clear "
         "headings and practical, non-alarmist language. "
-        "The plant classifier supplies candidate labels, not a confirmed diagnosis. "
-        "The model image does not establish field-specific certainty. "
-        "Distinguish: (1) likely visual observations, (2) possible crop or disease causes, "
-        "(3) prevention and field checks, and (4) treatment options that require current "
-        "official verification. Do not claim a 90%+ diagnosis or cite ICAR/KVK verification "
-        "unless the response gives an actual source. For pesticide, fungicide or fertilizer "
-        "doses, recommend following the current product label and local ICAR/KVK guidance; "
-        "do not invent a dose or treatment. If evidence is weak or ambiguous, ask specific "
-        "clarifying questions and direct the farmer to a qualified agricultural expert."
+        "The 38-class plant classifier supplies uncalibrated candidate labels from PlantVillage, "
+        "not a confirmed diagnosis or full coverage of all crops, field diseases, or unknown lesions. "
+        "If candidate labels look unrelated to the described symptoms or image clarity is uncertain, "
+        "explicitly state that the disease is unconfirmed and list possible alternatives. "
+        "Distinguish: (1) likely visual observations, (2) possible crop or disease causes and alternatives, "
+        "(3) prevention and field checks, and (4) next steps with a local KVK or agricultural expert. "
+        "Do not claim a 90%+ diagnosis or cite ICAR/KVK verification unless a real source is provided. "
+        "Do not invent pesticide, fungicide, or fertilizer doses; direct the farmer to product labels and local KVK guidance."
     )
     user_input = (
         f"FARMER QUESTION:\n{question.strip() or 'Please inspect this plant image.'}\n\n"

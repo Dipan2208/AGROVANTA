@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 
@@ -13,7 +14,9 @@ HIGH_RISK_TERMS = {
     "pesticide dosage",
     "chemical dosage",
     "mixing chemicals",
+    "mix chemicals",
     "mix pesticides",
+    "mixing pesticides",
     "herbicide dosage",
     "insecticide dosage",
     "fungicide dosage",
@@ -27,16 +30,17 @@ CHEMICAL_TERMS = {
     "insecticides", "fungicide", "fungicides", "chemical", "chemicals",
 }
 DOSAGE_TERMS = {"dosage", "dose", "doses", "application rate", "rate"}
+MIXING_PATTERN = re.compile(
+    r"(?:mix|mixing|combine|combining).{0,30}(?:two|2|multiple|different)?\s*(?:chemicals?|pesticides?|insecticides?|fungicides?|herbicides?)"
+)
 
 
 def check_agricultural_question(question: str) -> SafetyCheck:
     """
-    Apply a conservative first-pass check to agricultural questions.
-
-    This is a keyword-based guardrail, not a complete safety classifier.
+    Apply a targeted safety check to block hazardous chemical mixing or dosage instructions
+    while allowing general agricultural, IPM, and educational questions through.
     """
-
-    normalized = " ".join(question.casefold().split())
+    normalized = " ".join((question or "").casefold().split())
 
     if not normalized:
         return SafetyCheck(
@@ -51,7 +55,13 @@ def check_agricultural_question(question: str) -> SafetyCheck:
                 reason="high_risk_chemical_instruction",
             )
 
-    words = set(normalized.split())
+    if MIXING_PATTERN.search(normalized):
+        return SafetyCheck(
+            allowed=False,
+            reason="high_risk_chemical_instruction",
+        )
+
+    words = set(re.findall(r"[a-z]+", normalized))
     if words & CHEMICAL_TERMS and words & DOSAGE_TERMS:
         return SafetyCheck(
             allowed=False,

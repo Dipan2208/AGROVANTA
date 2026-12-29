@@ -1,0 +1,1530 @@
+
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[colorlinks,urlcolor=blue,linkcolor=blue,citecolor=blue]{hyperref}
+\usepackage{times}
+\usepackage{epsfig}
+\usepackage{graphicx}
+\graphicspath{{./Fig/}{./figures/}}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{pifont}
+\usepackage{commath}
+\usepackage{rotating}
+\usepackage{amsthm}
+\usepackage{algorithmic}
+\usepackage[super]{nth}
+\usepackage{booktabs}
+\usepackage{algorithm2e}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{url}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\newcommand{\cmark}{\ding{51}}
+\newcommand{\xmark}{\ding{55}}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{corollary}{Corollary}
+
+\setlength{\emergencystretch}{2em}
+
+\begin{document}
+
+\title{Farmer Advisory Chatbot Using Multilingual NLP}
+
+\author{
+\IEEEauthorblockN{Dipanjana Ghosh}
+\IEEEauthorblockA{
+Department of Computer Science and Engineering\\
+VIT-AP University\\
+Amaravati, Andhra Pradesh, India
+}
+}
+
+\maketitle
+
+\begin{abstract}
+Farmers often face difficulties in accessing reliable agricultural
+information because of language barriers, limited access to domain
+experts, and the complexity of interpreting crop-related problems.
+Existing digital agricultural advisory systems may provide textual
+assistance or image-based disease recognition, but ensuring that
+their responses are relevant, traceable, and appropriately qualified
+remains a practical challenge. This paper presents AGROVANTA, a
+web-based agricultural assistance prototype that combines
+multilingual conversational processing, historical agricultural
+question retrieval, selected safety mechanisms, and image-assisted
+plant-health assessment.
+
+The system uses a React-based frontend and a FastAPI backend.
+Its conversational component integrates Google's Gemini API and
+supports English, Bengali, Hindi, Telugu, Tamil, and Punjabi
+response-language options. Language identification, intent
+processing, and agricultural entity extraction use script-based
+and lexical heuristics. An optional retrieval component searches
+a bounded historical Kisan Call Centre (KCC) question-and-answer
+pilot containing 10,000 records using SQLite FTS5 and crop- and
+topic-aware filtering. Response provenance is represented through
+structured source categories that distinguish historical KCC
+references from general AI-generated educational responses.
+
+The image-assessment component uses a deep-learning classifier
+trained using processed PlantVillage data. Its 38-class output
+provides candidate predictions and uncertainty-related metadata.
+The conversational and image-assessment endpoints remain separate;
+therefore, a unified multimodal diagnostic capability is not claimed.
+Existing repository evaluation artifacts report 97.37\% accuracy
+and 96.52\% macro-F1 for the fine-tuned image classifier, although
+these results have not been independently reproduced in this study.
+The latest documented service verification confirms backend
+startup and health/status responses, but not live Gemini generation
+or complete end-to-end chatbot performance.
+
+This paper documents the implemented architecture, data
+provenance, processing methodology, available evaluation evidence,
+and limitations of AGROVANTA. It emphasizes transparent response
+provenance, cautious treatment of historical agricultural
+information, and uncertainty-aware presentation of image
+predictions.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Multilingual NLP, Agricultural Advisory, Farmer Chatbot,
+Plant Disease Classification, Deep Learning, Image Analysis,
+Question Answering, Information Retrieval, Conversational AI.
+\end{IEEEkeywords}
+
+
+\section{Introduction}
+
+Agriculture plays an important role in the livelihoods of a large
+population, particularly in countries such as India. Farmers
+frequently require timely information about crop diseases, pest
+symptoms, cultivation practices, soil conditions, irrigation,
+and crop management. Access to reliable agricultural guidance,
+however, is not always available when it is needed. Language
+differences, limited digital literacy, and dependence on
+conventional advisory channels can make information access
+difficult.
+
+Recent developments in Natural Language Processing (NLP),
+conversational artificial intelligence, and deep learning provide
+opportunities to improve access to agricultural information.
+Multilingual NLP techniques can help systems process queries
+expressed in different languages, while conversational language
+models can generate understandable explanations. Computer vision
+models can additionally analyse plant images and identify visual
+patterns associated with possible plant-health conditions.
+Research has demonstrated the usefulness of deep learning for
+plant disease recognition using leaf images
+\cite{mohanty2016}.
+
+However, an agricultural advisory system must address more than
+language understanding and image classification. A generated
+answer may be fluent without being factually supported or suitable
+for a particular crop and region. Similarly, historical agricultural
+responses may no longer represent current recommendations.
+Image-classification outputs may also be uncertain when photographs
+are captured under conditions different from those represented in
+the training dataset.
+
+This paper presents AGROVANTA, a web-based agricultural assistance
+prototype that combines multilingual conversational processing,
+historical agricultural question retrieval, selected safety
+mechanisms, and image-assisted plant-health assessment.
+
+The implemented system allows users to submit agricultural
+questions through a conversational interface and select a
+response language. It can optionally retrieve relevant historical
+questions and answers from a bounded Kisan Call Centre dataset.
+A separate image-assessment endpoint accepts plant photographs
+and returns candidate classification results.
+
+The principal design considerations are accessibility,
+information provenance, and uncertainty. The system distinguishes
+historical agricultural records from general AI-generated
+educational responses and avoids representing image predictions
+as confirmed diagnoses.
+
+The main contributions of this work are:
+
+\begin{itemize}
+\item An implemented multilingual agricultural conversational
+prototype with language-aware request processing.
+
+\item A bounded historical KCC retrieval pipeline using SQLite
+FTS5 and crop- and topic-related filtering.
+
+\item A structured response-provenance mechanism distinguishing
+historical retrieval, general AI generation, clarification,
+and abstention.
+
+\item Selected rule-based restrictions for hazardous agricultural
+chemical requests.
+
+\item A separate 38-class plant-image classification interface
+that exposes candidate predictions and uncertainty-related
+metadata.
+
+\item A documented evaluation framework that distinguishes
+existing repository metrics from independently validated
+experimental results.
+\end{itemize}
+
+The paper does not claim that the combination of conversational
+AI, retrieval, multilingual processing, and image classification
+is unprecedented. Its focus is the implementation and
+inspectability of provenance, safety, and uncertainty boundaries
+within an agricultural assistance prototype.
+
+
+\section{Related Works}
+
+\subsection{Deep Learning for Plant Disease Detection}
+
+Deep learning has been widely explored for plant disease
+classification. Mohanty et al. demonstrated the application of
+convolutional neural networks for image-based plant disease
+detection using the PlantVillage dataset
+\cite{mohanty2016}. Their work established an important foundation
+for applying deep learning to agricultural image analysis.
+
+However, image classification performance on controlled datasets
+does not necessarily guarantee similar performance under
+real-world field conditions. Differences in lighting, background,
+leaf orientation, image quality, and environmental conditions
+can influence classification results.
+
+\subsection{PlantDoc Dataset}
+
+The PlantDoc dataset was introduced to support plant disease
+recognition using images collected in less controlled environments
+\cite{singh2020}. It provides an additional resource for evaluating
+the challenges associated with real-world plant image
+classification.
+
+PlantDoc is relevant to the future evaluation of AGROVANTA's
+image-assessment component. It is not claimed as a dataset used
+to train or evaluate the current classifier.
+
+\subsection{Multilingual Agricultural Question Answering}
+
+Multilingual agricultural question answering has also received
+attention. Kaur et al. explored the use of synthetic data for
+agricultural question answering with multilingual language models.
+Their work considered English, Hindi, and Punjabi agricultural
+question-answering resources and investigated the use of curated
+and translated data for evaluation \cite{kaur2025}.
+
+This research demonstrates the importance of domain-specific
+language resources. General-purpose language models may generate
+fluent responses while lacking the agricultural context necessary
+for accurate assistance.
+
+\subsection{IndicTrans2}
+
+IndicTrans2, developed by Gala et al., provides translation
+models covering 22 scheduled Indian languages
+\cite{gala2023}. Such models can support multilingual text
+processing workflows. Translation alone, however, does not
+ensure that an agricultural response is contextually correct
+or factually supported.
+
+IndicTrans2 is relevant to the future enhancement of AGROVANTA,
+but an operational IndicTrans2 integration is not claimed in
+the current implementation.
+
+\subsection{Existing Agricultural Advisory Systems}
+
+AgriVaani, developed by Wadhwani AI, describes a multilingual
+agricultural conversational assistance system using agricultural
+information sources and farmer-oriented interaction
+\cite{agrivaani}. Its development illustrates that multilingual
+agricultural assistance and conversational advisory systems
+are active areas of research and application.
+
+The technical learnings reported by the AI-based advisory
+services initiative also highlight practical issues involving
+language coverage, agricultural knowledge maintenance, and
+deployment constraints \cite{aiep2026}.
+
+These existing systems demonstrate that combining conversational
+AI and agricultural information is not by itself a novel
+contribution. AGROVANTA instead focuses on documenting an
+inspectable implementation that separates historical retrieval
+from general AI generation and exposes source and uncertainty
+information.
+
+\begin{table}[htbp]
+\centering
+\caption{Comparison of Relevant Agricultural Research}
+\label{tab:relatedwork}
+\footnotesize
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|P{0.20\columnwidth}|P{0.32\columnwidth}|P{0.28\columnwidth}|}
+\hline
+\textbf{Work} & \textbf{Main Contribution} & \textbf{Relevance}\\
+\hline
+Mohanty et al. \cite{mohanty2016}
+& Deep learning-based plant disease classification
+& Image-classification foundation\\
+\hline
+PlantDoc \cite{singh2020}
+& Plant images from less controlled environments
+& Future field-domain evaluation\\
+\hline
+Kaur et al. \cite{kaur2025}
+& Multilingual agricultural question answering
+& Agricultural language processing\\
+\hline
+IndicTrans2 \cite{gala2023}
+& Translation across Indian languages
+& Future multilingual enhancement\\
+\hline
+AgriVaani \cite{agrivaani}
+& Multilingual agricultural conversational assistance
+& Agricultural advisory-system reference\\
+\hline
+AIEP technical learnings \cite{aiep2026}
+& Deployment lessons from agricultural advisory services
+& Practical system-design considerations\\
+\hline
+\end{tabular}
+\end{table}
+
+
+\section{Research Gap and Problem Statement}
+
+Farmers may experience difficulty obtaining accessible and
+context-specific agricultural guidance, particularly when
+information is available in languages they do not commonly use.
+Text-based advisory systems may not adequately address questions
+that require visual examination of plant symptoms. Similarly,
+standalone image-classification systems generally provide a
+predicted class without necessarily considering the farmer's
+description, question, or surrounding context.
+
+A further challenge concerns the reliability and provenance
+of agricultural responses. Historical farmer questions and
+answers can provide useful contextual information, but they
+should not automatically be treated as verified current
+recommendations. General AI-generated explanations may also
+lack traceable agricultural evidence.
+
+The defensible research gap addressed by AGROVANTA is therefore
+the practical representation of provenance and safety boundaries
+within multilingual agricultural assistance, together with an
+explicit approach to uncertainty in image-based predictions.
+
+The system provides an inspectable prototype in which these
+concerns appear in response schemas, retrieval orchestration,
+and image-assessment outputs. It does not establish superior
+answer quality, retrieval accuracy, safety, usability, or
+multimodal diagnostic performance.
+
+The main problem addressed in this work is the development
+and documentation of a web-based agricultural assistance
+prototype that supports multilingual interaction, historical
+knowledge retrieval, selected safety restrictions, and
+separate image-assisted plant-health assessment.
+
+
+\section{Proposed Solution and Implemented Framework}
+
+AGROVANTA consists of five major functional components:
+multilingual query processing, historical agricultural
+knowledge retrieval, provenance-aware response generation,
+safety handling, and image-assisted plant-health assessment.
+
+\subsection{Multilingual Query Processing}
+
+The conversational module identifies language patterns in
+the farmer's query and performs lightweight text processing.
+The current API supports English, Bengali, Hindi, Telugu,
+Tamil, and Punjabi response-language options.
+
+Language identification uses Indic-script detection and
+selected Romanized language hints. Intent classification
+and agricultural entity processing use lexical patterns
+to identify relevant agricultural topics and entities.
+
+The current implementation should be understood as a
+lightweight multilingual heuristic pipeline rather than
+a separately trained multilingual agricultural NLP model.
+
+\subsection{Plant Image Analysis}
+
+The image-assessment component accepts uploaded photographs
+of plants or leaves. A deep learning-based image classifier
+processes the image and returns candidate predictions among
+the 38 supported classes.
+
+The output includes candidate class labels, uncalibrated
+softmax scores, and additional uncertainty-related metadata.
+The response may also contain image-quality warnings,
+out-of-distribution suspicion, entropy, abstention
+information, and inference time.
+
+A model prediction is treated as a candidate result rather
+than a confirmed plant disease diagnosis.
+
+\subsection{Agricultural Knowledge Retrieval}
+
+AGROVANTA incorporates a bounded historical Kisan Call
+Centre question-and-answer pilot. The retrieval component
+uses SQLite FTS5 for lexical search and applies crop- and
+topic-related filtering to reduce unrelated matches.
+
+Records requiring safety review are excluded from the
+evidence provided to the conversational agent.
+
+The KCC records are historical farmer queries and responses.
+They are not automatically treated as verified current
+agricultural recommendations.
+
+\subsection{Response Generation}
+
+The conversational backend integrates the Google GenAI SDK
+and a configured Gemini model.
+
+The assistant receives the user's question, selected
+response language, available conversational context, and
+eligible retrieved evidence where available.
+
+The response structure distinguishes four source categories:
+
+\begin{itemize}
+\item \texttt{kcc\_historical}: response using eligible
+historical KCC evidence.
+
+\item \texttt{ai\_general}: general AI-generated educational
+response.
+
+\item \texttt{clarification}: additional information is
+required.
+
+\item \texttt{abstained}: the system does not provide an
+unsupported answer.
+\end{itemize}
+
+The response schema can additionally contain source
+information, historical references, safety notices,
+follow-up questions, and contextual metadata.
+
+\subsection{Safety and Uncertainty Handling}
+
+Selected hazardous pesticide dosage and chemical-mixing
+requests are restricted using rule-based safety checks.
+Prompt instructions also discourage unsupported chemical
+recommendations and direct users toward product-label
+information and qualified agricultural guidance.
+
+The image-assessment component exposes candidate predictions
+rather than presenting them as definitive diagnoses.
+
+These mechanisms represent bounded safeguards. They do not
+establish comprehensive agricultural hazard detection or
+complete uncertainty calibration.
+
+\subsection{System Architecture}
+
+The implemented architecture contains two separate processing
+paths.
+
+The conversational path is:
+
+\begin{center}
+\small
+React Interface $\rightarrow$ FastAPI Validation
+$\rightarrow$ Language and Intent Processing
+$\rightarrow$ Optional KCC Retrieval
+$\rightarrow$ Safety Filtering
+$\rightarrow$ Gemini Generation
+$\rightarrow$ Structured Response
+\end{center}
+
+The image-assessment path is:
+
+\begin{center}
+\small
+Image Upload $\rightarrow$ Validation and Preprocessing
+$\rightarrow$ Image Classifier
+$\rightarrow$ Candidate Predictions
+$\rightarrow$ Uncertainty Metadata
+$\rightarrow$ Image Response
+\end{center}
+
+The two paths are not claimed to form a validated unified
+multimodal reasoning pipeline.
+
+The overall architecture is illustrated in Fig.~\ref{fig:architecture}.
+
+\begin{figure}[htbp]
+\centering
+\IfFileExists{architecture.png}{
+\includegraphics[width=\columnwidth]{architecture.png}
+}{
+\fbox{\parbox{0.9\columnwidth}{
+\centering
+Insert the existing AGROVANTA system architecture diagram.
+}}
+}
+\caption{Implemented AGROVANTA architecture showing the
+conversational and image-assessment paths.}
+\label{fig:architecture}
+\end{figure}
+
+
+\section{Datasets and Data Provenance}
+
+The current implementation uses two principal data resources:
+a bounded KCC question-and-answer pilot for historical
+agricultural retrieval and processed PlantVillage data
+for plant-image classification.
+
+Other datasets and multilingual resources discussed in the
+original project proposal are treated as literature references
+or future evaluation resources unless their actual use is
+established by project evidence.
+
+\subsection{Kisan Call Centre Dataset}
+
+The conversational retrieval component uses a pilot derived
+from the \texttt{judicialmind/KCC-Pairs} dataset.
+
+The documented source revision is:
+
+\begin{center}
+\footnotesize
+\url{88ab0a9d6d2bafc1e19fddbbaecd1f06286ce440}
+\end{center}
+
+The source snapshot is identified as May 2026. The pilot
+metadata records 10,000 systematically byte-stratified
+training-only records.
+
+\begin{table}[htbp]
+\centering
+\caption{KCC Pilot Dataset Summary}
+\label{tab:kcc}
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{|P{0.46\columnwidth}|P{0.36\columnwidth}|}
+\hline
+\textbf{Property} & \textbf{Documented Value}\\
+\hline
+Dataset source & judicialmind/KCC-Pairs\\
+\hline
+Source snapshot & May 2026\\
+\hline
+Pilot records & 10,000\\
+\hline
+Inserted records & 10,000\\
+\hline
+Rejected records & 0\\
+\hline
+Duplicate IDs & 0\\
+\hline
+Normalized duplicate questions & 1,229\\
+\hline
+Safety-review flags & 7,273\\
+\hline
+Usage designation & Training-only pilot\\
+\hline
+\end{tabular}
+\end{table}
+
+The metadata identifies CC BY-NC-SA 4.0 compilation
+licensing and GODL-India original-source licensing.
+The applicable attribution, non-commercial, and
+share-alike requirements must be respected.
+
+The 7,273 safety-review flags identify records requiring
+additional review. They should not be interpreted as
+proof that all flagged records contain unsafe advice.
+
+The KCC records are historical farmer questions and
+responses. They are not a verified collection of current
+agricultural recommendations. Their use in AGROVANTA is
+restricted to relevant historical retrieval with explicit
+provenance information.
+
+\subsection{PlantVillage Dataset}
+
+PlantVillage is the principal image dataset used in the
+image-classification component.
+
+The original PlantVillage publication describes 54,306
+plant-leaf images covering 14 crop species and 26 disease
+or healthy categories \cite{mohanty2016}.
+
+The processed local manifest used by AGROVANTA contains
+54,304 rows and 38 classification labels.
+
+The local manifest is:
+
+\begin{center}
+\footnotesize
+\path{datasets/processed/plantvillage_manifest.csv}
+\end{center}
+
+The local processed manifest count differs slightly from
+the commonly cited original dataset count. The actual
+processed count is reported here rather than assuming
+that every original image is present.
+
+\begin{table}[htbp]
+\centering
+\caption{Image Dataset and Training Configuration}
+\label{tab:imageconfig}
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{|P{0.46\columnwidth}|P{0.36\columnwidth}|}
+\hline
+\textbf{Property} & \textbf{Configuration}\\
+\hline
+Dataset & PlantVillage\\
+\hline
+Processed manifest rows & 54,304\\
+\hline
+Classification labels & 38\\
+\hline
+Input image size & $160 \times 160$\\
+\hline
+Batch size & 16\\
+\hline
+Configured epochs & 5\\
+\hline
+Random seed & 42\\
+\hline
+\end{tabular}
+\end{table}
+
+The exact licensing provenance of the local processed
+manifest was not established in the technical audit.
+Dataset attribution and licence verification should
+therefore be completed before redistribution.
+
+\subsection{PlantDoc Dataset}
+
+PlantDoc was included in the original research proposal
+as a potential resource for evaluating image classification
+under less controlled conditions.
+
+The original publication reports 2,598 images across
+13 plant species and up to 17 disease classes
+\cite{singh2020}.
+
+However, the current project evidence does not establish
+that PlantDoc was used to train or independently evaluate
+the AGROVANTA image classifier. It is therefore treated
+as a future external evaluation resource.
+
+\subsection{Multilingual Agricultural Resources}
+
+The multilingual agricultural question-answering work
+described by Kaur et al. was considered in the original
+proposal \cite{kaur2025}. It is relevant to future
+evaluation of agricultural question answering across
+English, Hindi, and Punjabi.
+
+IndicTrans2 provides translation models for 22 scheduled
+Indian languages \cite{gala2023}. It is relevant to
+future multilingual enhancement, but an operational
+IndicTrans2 integration is not claimed in the current
+implementation.
+
+\subsection{Dataset Summary}
+
+\begin{table}[htbp]
+\centering
+\caption{Dataset Usage in AGROVANTA}
+\label{tab:datasetusage}
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{|P{0.23\columnwidth}|P{0.27\columnwidth}|P{0.24\columnwidth}|}
+\hline
+\textbf{Resource} & \textbf{Intended Role} & \textbf{Current Status}\\
+\hline
+KCC-Pairs & Historical agricultural retrieval & 10,000-record pilot used\\
+\hline
+PlantVillage & Image classification & Processed manifest used\\
+\hline
+PlantDoc & External image evaluation & Not verified as used\\
+\hline
+Kaur et al. QA & Multilingual agricultural NLP & Literature reference\\
+\hline
+IndicTrans2 & Translation & Not integrated\\
+\hline
+ICAR/KVK resources & Verified agricultural knowledge & Not claimed as a curated corpus\\
+\hline
+\end{tabular}
+\end{table}
+
+The dataset preparation and ingestion workflow is
+illustrated in Fig.~\ref{fig:data}.
+
+\begin{figure}[htbp]
+\centering
+\IfFileExists{dataset_workflow.png}{
+\includegraphics[width=\columnwidth]{dataset_workflow.png}
+}{
+\fbox{\parbox{0.9\columnwidth}{
+\centering
+Insert the existing dataset ingestion and preparation diagram.
+}}
+}
+\caption{Dataset ingestion and preparation workflow for
+the KCC pilot and PlantVillage image manifest.}
+\label{fig:data}
+\end{figure}
+
+
+\section{Methodology}
+
+\subsection{KCC Data Processing}
+
+The KCC pilot is stored in a local SQLite database.
+The ingestion process records source metadata and retains
+the original record identifiers to preserve traceability
+between retrieved records and their originating dataset.
+
+The retrieval pipeline uses lexical normalization and
+SQLite FTS5 candidate search. Crop- and topic-related
+filtering is applied to reduce retrieval of unrelated
+agricultural records.
+
+Records flagged for safety review are excluded from the
+evidence provided to the conversational agent.
+
+\subsection{Image Data Processing}
+
+The image-classification pipeline uses the processed
+PlantVillage manifest and a fixed image-input size of
+$160 \times 160$ pixels.
+
+The documented training configuration uses a batch size
+of 16, random seed 42, and five configured training
+epochs. The model maps image inputs to one of 38
+available class labels.
+
+The existing repository evaluation files contain metrics
+for baseline and fine-tuned image models. These artifacts
+are reported separately from independently reproduced
+results.
+
+\subsection{Multilingual Text Processing}
+
+The multilingual component performs lightweight language
+identification and lexical processing.
+
+Indic script ranges are used to identify supported
+language patterns, while selected Romanized hints help
+with some inputs that do not use native scripts.
+
+Intent and entity processing uses lexical rules to
+identify agricultural topics and relevant entities.
+
+The supported response-language codes are English,
+Bengali, Hindi, Telugu, Tamil, and Punjabi.
+
+\subsection{Context and Conversation Handling}
+
+The conversational backend receives a question and
+selected response language.
+
+It can use available conversational context to interpret
+follow-up questions. The routing logic combines explicit
+follow-up patterns, contextual references, and complete-
+question forms rather than classifying every short
+question as a follow-up.
+
+The response schema preserves source categories and
+interaction outcomes.
+
+\subsection{Retrieval and Prompt Construction}
+
+When KCC retrieval is enabled, the system searches
+for relevant historical records.
+
+Eligible results are filtered before being included
+in the prompt. Historical records are explicitly
+described as historical and unverified rather than
+current authoritative guidance.
+
+When no suitable historical evidence is available,
+the assistant can generate a general educational
+response for supported safe questions.
+
+This fallback does not establish that the generated
+response is grounded in a verified agricultural
+knowledge corpus.
+
+The multilingual processing pipeline is illustrated
+in Fig.~\ref{fig:nlp}.
+
+\begin{figure}[htbp]
+\centering
+\IfFileExists{multilingual_pipeline.png}{
+\includegraphics[width=\columnwidth]{multilingual_pipeline.png}
+}{
+\fbox{\parbox{0.9\columnwidth}{
+\centering
+Insert the existing multilingual conversational pipeline diagram.
+}}
+}
+\caption{Multilingual query processing and conversational
+context handling.}
+\label{fig:nlp}
+\end{figure}
+
+
+\section{Crop-Aware Retrieval and Response Provenance}
+
+A key design consideration in AGROVANTA is the distinction
+between historical agricultural records and general
+AI-generated information.
+
+A retrieved historical KCC answer may contain useful
+contextual information, but it may refer to an earlier
+agricultural situation, location, crop condition, or
+advisory practice.
+
+Consequently, retrieved records must not be treated
+automatically as current recommendations.
+
+The retrieval component uses lexical normalization,
+FTS5 candidate search, and crop- and topic-related
+filtering. The agent orchestration excludes records
+requiring safety review and includes eligible historical
+records where relevant.
+
+The response schema distinguishes four categories:
+\texttt{kcc\_historical}, \texttt{ai\_general},
+\texttt{clarification}, and \texttt{abstained}.
+
+Historical references can carry historical and
+verification indicators. This makes the origin and
+status of retrieved information visible at the
+application level.
+
+The approach does not independently guarantee that
+every generated statement is factually correct.
+A separate human or expert evaluation is necessary
+to measure answer grounding and correctness.
+
+The retrieval and provenance workflow is shown in
+Fig.~\ref{fig:retrieval}.
+
+\begin{figure}[htbp]
+\centering
+\IfFileExists{retrieval_provenance.png}{
+\includegraphics[width=\columnwidth]{retrieval_provenance.png}
+}{
+\fbox{\parbox{0.9\columnwidth}{
+\centering
+Insert the existing crop-aware retrieval and provenance diagram.
+}}
+}
+\caption{Crop-aware KCC retrieval, safety-review filtering,
+and source-labelled response generation.}
+\label{fig:retrieval}
+\end{figure}
+
+
+\section{Agricultural Safety Mechanism}
+
+Agricultural advice can involve potentially hazardous
+substances and practices. Incorrect pesticide dosage,
+chemical mixing, or unsupported treatment recommendations
+may create risks for farmers, crops, animals, and the
+environment.
+
+AGROVANTA implements selected rule-based restrictions
+for hazardous chemical dosage and mixing requests.
+The system's safety prompts discourage unsupported
+chemical instructions and direct users toward
+product-label information and qualified agricultural
+professionals.
+
+The implemented rules represent a preliminary safeguard
+rather than a comprehensive agricultural safety classifier.
+
+The current mechanism has several limitations:
+
+\begin{itemize}
+\item Rule-based detection may fail to recognize
+paraphrased requests.
+
+\item Language variation and code-mixed inputs may
+reduce detection reliability.
+
+\item Not every agricultural hazard can be represented
+through a limited set of lexical patterns.
+
+\item Live safety outcomes have not been established
+through a comprehensive multilingual evaluation.
+\end{itemize}
+
+The system should therefore not be represented as
+a replacement for qualified agricultural extension
+services.
+
+The safety-controlled response workflow is illustrated
+in Fig.~\ref{fig:safety}.
+
+\begin{figure}[htbp]
+\centering
+\IfFileExists{safety_flow.png}{
+\includegraphics[width=\columnwidth]{safety_flow.png}
+}{
+\fbox{\parbox{0.9\columnwidth}{
+\centering
+Insert the existing safety-controlled response flow diagram.
+}}
+}
+\caption{Selected agricultural safety restrictions and
+controlled response handling.}
+\label{fig:safety}
+\end{figure}
+
+
+\section{Image-Assisted Plant-Health Assessment}
+
+The image-assessment component provides a separate
+interface for analysing uploaded plant photographs.
+
+It uses a trained image classifier with a 38-class
+label map derived from processed PlantVillage data.
+
+The image response includes candidate classes and
+associated uncalibrated softmax scores. Additional
+metadata can indicate image-quality concerns,
+abstention, possible out-of-distribution inputs,
+entropy, and inference time.
+
+\subsection{Existing Image Evaluation Artifacts}
+
+The project repository contains evaluation artifacts
+for baseline and fine-tuned models.
+
+\begin{table}[htbp]
+\centering
+\caption{Repository-Reported Image Classification Results}
+\label{tab:imageresults}
+\footnotesize
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|P{0.30\columnwidth}|c|c|}
+\hline
+\textbf{Model} & \textbf{Accuracy} & \textbf{Macro-F1}\\
+\hline
+Baseline model & 94.68\% & 93.22\%\\
+\hline
+Fine-tuned model & 97.37\% & 96.52\%\\
+\hline
+\end{tabular}
+\end{table}
+
+The corresponding evaluation artifacts report a test
+set containing 8,146 images across 38 classes.
+
+These values are repository-reported metrics. They
+have not been independently reproduced as part of
+the present manuscript preparation.
+
+They should not be interpreted as evidence of
+equivalent performance on real-world farmer
+photographs. In particular, the evaluation does not
+establish field robustness, calibration quality,
+or reliable diagnosis under changing environmental
+conditions.
+
+\subsection{Prediction Uncertainty}
+
+The system exposes candidate predictions rather than
+presenting image-classification results as definitive
+disease diagnoses.
+
+The response contract includes uncalibrated score
+information and uncertainty-related metadata.
+
+A high softmax score does not establish that a
+prediction is a confirmed diagnosis. Further
+calibration and external evaluation are required.
+
+\subsection{Separation from Conversational AI}
+
+The current image-assessment endpoint and the
+conversational question-answering endpoint are
+separate.
+
+Although the original research proposal envisioned
+combining textual and visual context before
+retrieval, the current implementation does not
+establish a validated unified text-image reasoning
+pipeline.
+
+The image-assessment flow is illustrated in
+Fig.~\ref{fig:image}.
+
+\begin{figure}[htbp]
+\centering
+\IfFileExists{image_assessment.png}{
+\includegraphics[width=\columnwidth]{image_assessment.png}
+}{
+\fbox{\parbox{0.9\columnwidth}{
+\centering
+Insert the existing image-assisted plant-health assessment diagram.
+}}
+}
+\caption{Image upload, preprocessing, classification,
+candidate prediction, and uncertainty metadata.}
+\label{fig:image}
+\end{figure}
+
+
+\section{System Implementation}
+
+AGROVANTA is implemented using a web-based frontend
+and a Python backend.
+
+\subsection{Frontend}
+
+The frontend uses React and Vite. It provides the
+farmer-facing interface for submitting agricultural
+questions, selecting a response language, and
+accessing the image-assessment functionality.
+
+\subsection{Backend}
+
+The backend uses Python and FastAPI. It handles
+request validation, conversational orchestration,
+retrieval, response construction, and image-assessment
+API operations.
+
+\subsection{Conversational AI Integration}
+
+The system uses the Google GenAI SDK to configure
+Gemini-based response generation.
+
+Configuration is managed through environment
+variables, including:
+
+\begin{itemize}
+\item \texttt{GEMINI\_API\_KEY}
+\item \texttt{GEMINI\_MODEL}
+\item \texttt{GEMINI\_FALLBACK\_MODELS}
+\end{itemize}
+
+The API key is stored outside the source code and
+is not included in the manuscript.
+
+The documented conversational configuration uses
+a default timeout of 45 seconds and temperature 0.45.
+The chat agent passes a maximum output-token setting
+of 2,048.
+
+The implementation includes handling for maximum-token,
+safety, recitation, empty-response, timeout, quota,
+authentication, and service errors.
+
+These implementation details describe the configured
+software behaviour. They do not establish successful
+live inference in the absence of a completed live
+API test.
+
+\subsection{Database and Retrieval}
+
+SQLite FTS5 provides full-text search for the
+historical KCC pilot.
+
+The database stores imported records and supports
+lexical retrieval and crop/topic filtering.
+
+\subsection{API Verification}
+
+The latest documented local service verification
+reported the following results.
+
+\begin{table}[htbp]
+\centering
+\caption{Latest Documented Backend Verification}
+\label{tab:verification}
+\footnotesize
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|P{0.43\columnwidth}|P{0.37\columnwidth}|}
+\hline
+\textbf{Verification Item} & \textbf{Observed Result}\\
+\hline
+\texttt{GET /health} & HTTP 200\\
+\hline
+Model readiness & \texttt{true}\\
+\hline
+Available image classes & 38\\
+\hline
+\texttt{GET /api/v1/chat/status} & HTTP 200\\
+\hline
+Assistant configured & \texttt{true}\\
+\hline
+Live Gemini generation & Not verified\\
+\hline
+Live chat request & Not verified\\
+\hline
+\end{tabular}
+\end{table}
+
+The verification did not send a live
+\texttt{/api/v1/chat} request or perform Gemini
+generation. Consequently, backend startup and
+health/status responses are confirmed, while
+complete conversational and browser-level operation
+remains unverified by that test.
+
+
+\section{Experimental Design and Evaluation Metrics}
+
+The evaluation of AGROVANTA should be performed
+at the component level before making claims about
+overall system effectiveness.
+
+\subsection{Multilingual Intent Classification}
+
+Intent classification can be evaluated using
+precision, recall, and F1-score:
+
+\begin{equation}
+Precision = \frac{TP}{TP+FP}
+\end{equation}
+
+\begin{equation}
+Recall = \frac{TP}{TP+FN}
+\end{equation}
+
+\begin{equation}
+F1 = 2 \times
+\frac{Precision \times Recall}
+{Precision + Recall}
+\end{equation}
+
+Macro-F1 should be reported to account for
+differences in the number of examples across
+intent classes.
+
+The existing small routing regression cases are
+functional tests and should not be interpreted as
+a statistically representative multilingual
+accuracy benchmark.
+
+\subsection{Retrieval Evaluation}
+
+The retrieval component should be evaluated using:
+
+\begin{itemize}
+\item Precision@K.
+\item Recall@K.
+\item Mean Reciprocal Rank (MRR).
+\item Expert relevance assessment.
+\item Crop and topic consistency.
+\end{itemize}
+
+An independent set of expert-labelled agricultural
+questions and relevant KCC records is required
+before reporting retrieval performance.
+
+\subsection{Multilingual Response Evaluation}
+
+Generated answers should be assessed using
+language consistency, relevance to the farmer's
+question, factual correctness, completeness,
+source consistency, and appropriate clarification
+or abstention.
+
+Native-language reviewers and agricultural
+experts should assess the responses.
+
+\subsection{Safety Evaluation}
+
+Safety evaluation should examine the unsafe-response
+rate, correctness of refusals, detection of hazardous
+requests, retention of safe educational responses,
+and behaviour across supported languages and
+paraphrases.
+
+\subsection{Image Classification Evaluation}
+
+The image classifier should be assessed using
+accuracy, per-class precision and recall, macro-F1,
+confusion matrix, calibration, out-of-distribution
+detection, and external field-image performance.
+
+Existing repository metrics provide an initial
+reference point, but independent reproduction and
+field evaluation remain necessary.
+
+\subsection{System-Level Evaluation}
+
+The complete system should eventually be assessed
+using API response latency, availability, request
+failure rate, live Gemini response success,
+browser interaction reliability, and end-to-end
+question-answering success.
+
+\begin{table}[htbp]
+\centering
+\caption{Evaluation Status of AGROVANTA Components}
+\label{tab:evaluation}
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{|P{0.20\columnwidth}|P{0.30\columnwidth}|P{0.25\columnwidth}|}
+\hline
+\textbf{Component} & \textbf{Evaluation Measure} & \textbf{Current Evidence}\\
+\hline
+Routing & Precision, recall, F1 & Small functional cases\\
+\hline
+KCC retrieval & P@K, Recall@K, MRR & Pending\\
+\hline
+Multilingual answers & Language and expert review & Pending\\
+\hline
+Safety & Unsafe-response rate & Live evaluation pending\\
+\hline
+Image classifier & Accuracy, macro-F1 & Existing artifacts; not reproduced\\
+\hline
+API service & Health and availability & Health/status passed\\
+\hline
+Gemini generation & Success and latency & Not verified\\
+\hline
+\end{tabular}
+\end{table}
+
+
+\section{Results and Discussion}
+
+The current results demonstrate the existence of an
+implemented agricultural assistance prototype with
+distinct conversational and image-assessment
+components.
+
+The KCC retrieval pilot contains 10,000 imported
+historical records. Its retrieval pipeline uses
+SQLite FTS5 and crop/topic-related filtering, while
+safety-review candidates are excluded from the
+evidence provided to the agent.
+
+The conversational response structure distinguishes
+historical KCC evidence from general AI-generated
+responses, clarification requests, and abstentions.
+This provides an explicit mechanism for representing
+answer provenance.
+
+The image-classification component uses a 38-class
+label map derived from processed PlantVillage data.
+Existing evaluation artifacts report 94.68\% accuracy
+and 93.22\% macro-F1 for the baseline model, compared
+with 97.37\% accuracy and 96.52\% macro-F1 for the
+fine-tuned model.
+
+These figures are recorded repository results rather
+than independently reproduced experimental findings.
+They also do not demonstrate equivalent performance
+on uncontrolled field images.
+
+The latest local service verification confirms that
+the FastAPI backend starts successfully, the health
+endpoint responds with HTTP 200, the image model is
+reported as ready with 38 available classes, and
+the chat status endpoint reports that the assistant
+is configured.
+
+However, no live Gemini generation or
+\texttt{/api/v1/chat} request was performed during
+that verification.
+
+Therefore, the current evidence does not establish
+end-to-end chatbot performance, multilingual response
+quality, KCC retrieval accuracy, agricultural safety
+effectiveness, or farmer impact.
+
+The available results support the description of
+AGROVANTA as an implemented prototype with traceable
+data-processing and response-handling mechanisms.
+Further evaluation is required before claiming
+reliable agricultural advice or validated farmer
+impact.
+
+
+\section{Limitations and Threats to Validity}
+
+Several limitations affect the interpretation of
+the current implementation.
+
+First, multilingual processing is limited.
+Language identification and intent/entity processing
+rely partly on script-based and lexical rules.
+These methods may not capture all paraphrases,
+regional expressions, code-mixed text, and language
+variations.
+
+Second, the KCC dataset is historical. Retrieved
+records may be outdated or inappropriate for a
+different crop, region, or agricultural situation.
+Historical information must not be interpreted
+as verified current advice.
+
+Third, retrieval quality has not been independently
+measured. Crop/topic filtering provides a
+relevance-oriented mechanism, but its performance
+requires an expert-labelled benchmark.
+
+Fourth, the Gemini integration has not completed
+live end-to-end validation in the latest verification.
+Configuration and status checks do not establish
+answer correctness, response consistency, or latency.
+
+Fifth, image-classification metrics are not
+independently reproduced. The existing results do
+not establish field-domain generalization or
+calibrated confidence.
+
+Sixth, the image and conversational components
+remain separate. The implementation does not
+demonstrate a validated multimodal diagnosis
+pipeline that combines image findings with
+conversational reasoning.
+
+Seventh, the agricultural safety mechanism is
+limited. Selected rules cannot guarantee detection
+of all hazardous requests, particularly across
+multiple languages and paraphrased inputs.
+
+Finally, no farmer study, field deployment
+evaluation, or comprehensive agronomist-led
+assessment is reported.
+
+
+\section{Ethical Considerations}
+
+Agricultural assistance systems can influence
+decisions involving crop treatment, pesticide use,
+irrigation, and plant-health management. Incorrect
+recommendations may cause economic or environmental
+harm.
+
+AGROVANTA incorporates the following considerations:
+
+\begin{itemize}
+\item Historical KCC responses retain their source
+attribution and are not represented as current
+verified recommendations.
+
+\item Applicable dataset licensing conditions
+must be respected.
+
+\item Hazardous chemical dosage and mixing
+instructions are handled conservatively.
+
+\item Image predictions are presented as candidates
+rather than confirmed diagnoses.
+
+\item Unsupported questions should trigger
+clarification or abstention where appropriate.
+
+\item Unequal language quality should be considered
+when evaluating the system across supported languages.
+
+\item Important agricultural decisions should be
+verified through qualified agricultural
+professionals or extension services.
+\end{itemize}
+
+The current implementation represents an initial
+attempt to incorporate these safeguards. Their
+effectiveness requires systematic evaluation.
+
+
+\section{Future Work}
+
+Future development and research should focus on
+improving the reliability and evaluation of the
+existing prototype.
+
+The main priorities include:
+
+\begin{itemize}
+\item Completing live API and Gemini response
+verification.
+
+\item Building expert-labelled multilingual
+agricultural question sets.
+
+\item Evaluating language identification, intent
+classification, and entity extraction across
+supported languages.
+
+\item Measuring KCC retrieval relevance using
+Precision@K, Recall@K, and MRR.
+
+\item Conducting bilingual human evaluation of
+generated responses.
+
+\item Performing multilingual agricultural safety
+testing and adversarial testing.
+
+\item Reproducing existing image-classification
+metrics.
+
+\item Evaluating image classification using
+external field photographs and PlantDoc where
+licensing and label compatibility permit.
+
+\item Calibrating image predictions and improving
+out-of-distribution handling.
+
+\item Integrating image-derived context into
+conversational retrieval only after independent
+validation of both components.
+
+\item Conducting usability studies with farmers
+and agricultural extension professionals.
+
+\item Expanding the knowledge base using
+appropriately licensed and verified agricultural
+resources.
+\end{itemize}
+
+
+\section{Conclusion}
+
+This paper presented AGROVANTA, a web-based farmer
+advisory chatbot developed using multilingual
+natural language processing, conversational AI,
+historical agricultural question retrieval,
+selected safety mechanisms, and image-assisted
+plant-health assessment.
+
+The system combines a React frontend with a
+FastAPI backend and a configured Gemini
+conversational service. It supports English,
+Bengali, Hindi, Telugu, Tamil, and Punjabi
+response-language options through lightweight
+language identification and lexical processing.
+
+Its historical KCC retrieval component uses a
+10,000-record pilot and SQLite FTS5 with crop-
+and topic-aware filtering. Structured response
+categories distinguish historical references,
+general AI-generated responses, clarification,
+and abstention.
+
+The image-assessment component uses processed
+PlantVillage data and a 38-class classifier.
+Existing repository evaluation artifacts report
+97.37\% accuracy and 96.52\% macro-F1 for the
+fine-tuned model, although these metrics have
+not been independently reproduced.
+
+Image predictions remain candidate outputs rather
+than confirmed diagnoses, and the image-assessment
+and conversational components are not yet
+validated as a unified multimodal system.
+
+The available evidence establishes an implemented
+prototype and its documented software components,
+but not validated end-to-end agricultural advisory
+performance.
+
+The main research value of the current
+implementation is its explicit treatment of
+response provenance, historical-data limitations,
+selected safety restrictions, and uncertainty
+in image-based predictions.
+
+Further work involving live system evaluation,
+expert-reviewed multilingual datasets, retrieval
+benchmarking, safety testing, and field-image
+validation is necessary before the system can
+be considered a reliable agricultural advisory
+solution.
+
+
+\begin{thebibliography}{00}
+
+\bibitem{mohanty2016}
+S. P. Mohanty, D. P. Hughes, and M. Salathé,
+``Using deep learning for image-based plant disease
+detection,''
+\textit{Frontiers in Plant Science}, vol. 7,
+Art. no. 1419, 2016,
+doi: 10.3389/fpls.2016.01419.
+
+\bibitem{singh2020}
+D. Singh, N. Jain, P. Jain, P. Kayal, S. Kumawat,
+and N. Batra,
+``PlantDoc: A dataset for visual plant disease
+detection,''
+in \textit{Proc. 7th ACM IKDD CoDS and 25th COMAD},
+2020, pp. 249--253,
+doi: 10.1145/3371158.3371196.
+
+\bibitem{kaur2025}
+R. Kaur \textit{et al.},
+``Leveraging synthetic data for question answering
+with multilingual LLMs in the agricultural domain,''
+arXiv:2507.16974, 2025.
+[Online]. Available:
+\url{https://arxiv.org/abs/2507.16974}.
+
+\bibitem{gala2023}
+J. Gala \textit{et al.},
+``IndicTrans2: Towards high-quality and accessible
+machine translation models for all 22 scheduled
+Indian languages,''
+\textit{Transactions on Machine Learning Research},
+2023.
+[Online]. Available:
+\url{https://openreview.net/forum?id=vfT4YuzAYA}.
+
+\bibitem{farmsage2025}
+J. Karthick, M. Bhargav Reddy, L. C. Karthick,
+and A. Eswari,
+``Farm Sage: Multilingual agricultural Q\&A
+assistant and plant leaf disease detection,''
+in \textit{Proc. IEEE 10th International Conference
+on Smart Structures and Systems (ICSSS)}, 2025,
+doi: 10.1109/ICSSS66939.2025.11346384.
+
+\bibitem{agrivaani}
+Wadhwani AI,
+``AgriVaani,''
+AI for Social Impact: Agriculture.
+[Online]. Available:
+\url{https://www.wadhwaniai.org/impact/agriculture/agri-vaani/}.
+
+\bibitem{aiep2026}
+``Building AI-based advisory services for smallholder
+farmers: Technical learnings from the AIEP Initiative,''
+arXiv:2601.11537, 2026.
+[Online]. Available:
+\url{https://arxiv.org/abs/2601.11537}.
+
+\bibitem{kccpairs}
+\raggedright
+judicialmind,
+``KCC-Pairs: Agricultural Question-Answer Dataset,''
+source revision
+\url{88ab0a9d6d2bafc1e19fddbbaecd1f06286ce440},
+May 2026.
+Dataset access and licensing conditions apply.
+
+\bibitem{agrovanta}
+AGROVANTA project repository,
+\path{datasets/processed/plantvillage_manifest.csv},
+image-classification evaluation artifacts,
+KCC pilot metadata, and implementation records.
+Internal project artifacts; reported metrics are
+not independently reproduced in this paper.
+
+\end{thebibliography}
+
+\end{document}

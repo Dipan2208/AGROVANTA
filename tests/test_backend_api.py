@@ -141,8 +141,15 @@ class BackendApiTests(unittest.IsolatedAsyncioTestCase):
                 "abstained",
                 "abstention_reason",
                 "top_k",
+                "quality_warnings",
+                "ood_suspected",
+                "max_score",
+                "entropy",
+                "inference_ms",
             },
         )
+        self.assertIsInstance(response["inference_ms"], (int, float))
+        self.assertGreaterEqual(response["inference_ms"], 0)
         self.assertEqual(
             response["top_k"],
             [{"class_index": 0, "label": "class_0", "score": 0.8}],

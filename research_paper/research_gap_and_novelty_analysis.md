@@ -1,0 +1,5 @@
+# Research Gap and Novelty Analysis
+
+Existing plant disease classification and multilingual agricultural advisory systems already combine several elements present in AGROVANTA. Mohanty et al. [1] establish CNN-based plant disease classification on curated imagery; AgriVaani [3] publicly describes multilingual multimodal agricultural conversation using practice sources and historical KCC data; AIEP deployment learnings [4] discuss multilingual advisory architecture and corpus challenges.
+
+AGROVANTA should not claim novelty for LLM use, retrieval, multilingual chat, image classification, or safety rules individually. Its defensible contribution is currently an implementation-level focus on explicit answer-source categories and historical-reference flags alongside a separate abstaining image path. The unresolved research gap is whether this provenance-aware design improves user understanding and reduces unsafe reliance while maintaining relevance across languages. This requires controlled, expert-reviewed evaluation. No comparative superiority or user benefit is claimed.

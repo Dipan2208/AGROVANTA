@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 from collections.abc import AsyncIterator, Sequence
 from typing import Any
 
@@ -10,6 +11,10 @@ from google.genai import errors, types
 
 
 logger = logging.getLogger(__name__)
+
+DEFAULT_TIMEOUT_SECONDS = 45.0
+DEFAULT_TEMPERATURE = 0.45
+DEFAULT_MAX_OUTPUT_TOKENS = 1800
 
 
 class AIConfigurationError(Exception):
@@ -26,6 +31,10 @@ class AIAuthenticationError(AIServiceError):
 
 class AIQuotaError(AIServiceError):
     """Raised when a generation request exceeds the available quota."""
+
+
+class ServiceUnavailableError(AIServiceError):
+    """Raised when the provider model is temporarily overloaded or unavailable."""
 
 
 class AITimeoutError(AIServiceError):
@@ -92,6 +101,10 @@ def _raise_service_error(exc: Exception) -> None:
         logger.warning("Text generation API failure (status=%s)", status)
         if status == 429 or provider_status == "RESOURCE_EXHAUSTED":
             raise AIQuotaError("The generation service quota is unavailable.") from exc
+        if status == 503 or provider_status == "UNAVAILABLE":
+            raise ServiceUnavailableError(
+                "The generation service is temporarily experiencing high demand. Please try again shortly."
+            ) from exc
         if status in {401, 403} or provider_status in {"UNAUTHENTICATED", "PERMISSION_DENIED"}:
             raise AIAuthenticationError("The generation service rejected its credentials.") from exc
         if status in {408, 504}:
@@ -110,17 +123,16 @@ def _raise_service_error(exc: Exception) -> None:
 
 
 class GeminiTextClient:
-    """Asynchronous Gemini text-generation client for AGROVANTA."""
+    """Asynchronous Gemini text-generation client with model-fallback support."""
 
     def __init__(
         self,
         api_key: str | None = None,
         model: str | None = None,
-        timeout: float = 180.0,
+        fallback_models: Sequence[str] | None = None,
+        timeout: float = DEFAULT_TIMEOUT_SECONDS,
         client: genai.Client | None = None,
     ) -> None:
-        import os
-
         resolved_api_key = api_key or os.getenv("GEMINI_API_KEY")
         resolved_model = model or os.getenv("GEMINI_MODEL")
 
@@ -129,12 +141,25 @@ class GeminiTextClient:
         if not resolved_model:
             raise AIConfigurationError("GEMINI_MODEL is not configured.")
 
+        raw_fallbacks = (
+            list(fallback_models)
+            if fallback_models is not None
+            else [
+                m.strip()
+                for m in (os.getenv("GEMINI_FALLBACK_MODELS") or "").split(",")
+                if m.strip()
+            ]
+        )
         self.model = resolved_model
-        self.timeout = timeout
+        self.fallback_models = [m for m in raw_fallbacks if m != resolved_model]
+        self.timeout = max(1.0, float(timeout))
         self._client = client or genai.Client(
             api_key=resolved_api_key,
-            http_options=types.HttpOptions(timeout=max(1, int(timeout * 1000))),
+            http_options=types.HttpOptions(timeout=int(self.timeout * 1000)),
         )
+
+    def _candidate_models(self) -> list[str]:
+        return [self.model, *self.fallback_models]
 
     @staticmethod
     def _contents(
@@ -146,7 +171,7 @@ class GeminiTextClient:
         contents: list[types.Content] = []
         for message in conversation_history[-12:]:
             role = "model" if message.get("role") == "assistant" else "user"
-            text = message.get("content", "").strip()
+            text = (message.get("content") or "").strip()
             if text:
                 contents.append(types.Content(role=role, parts=[types.Part(text=text)]))
         contents.append(types.Content(role="user", parts=[types.Part(text=user_input)]))
@@ -156,7 +181,7 @@ class GeminiTextClient:
     def _config(instructions: str, max_output_tokens: int) -> types.GenerateContentConfig:
         return types.GenerateContentConfig(
             system_instruction=instructions,
-            temperature=0.8,
+            temperature=DEFAULT_TEMPERATURE,
             candidate_count=1,
             max_output_tokens=max_output_tokens,
         )
@@ -166,30 +191,65 @@ class GeminiTextClient:
         *,
         instructions: str,
         user_input: str,
-        max_output_tokens: int = 1800,
+        max_output_tokens: int = DEFAULT_MAX_OUTPUT_TOKENS,
         conversation_history: Sequence[dict[str, str]] | None = None,
     ) -> str:
-        """Generate one complete response using the async SDK."""
-        try:
-            response = await asyncio.wait_for(
-                self._client.aio.models.generate_content(
-                    model=self.model,
-                    contents=self._contents(user_input, conversation_history),
-                    config=self._config(instructions, max_output_tokens),
-                ),
-                timeout=self.timeout,
-            )
-            reason = _check_response_finish(response)
-            logger.info("Text generation completed (finish_reason=%s)", reason or "unspecified")
-            answer = (getattr(response, "text", None) or "").strip()
-            if not answer:
-                logger.info("Text generation returned no text (finish_reason=%s)", reason)
-                raise EmptyAIResponseError("The generation service returned no text.")
-            return answer
-        except (AIServiceError, AIConfigurationError):
-            raise
-        except Exception as exc:
-            _raise_service_error(exc)
+        """Generate one complete response using the async SDK with optional fallback models."""
+        contents = self._contents(user_input, conversation_history)
+        config = self._config(instructions, max_output_tokens)
+        models = self._candidate_models()
+
+        for idx, model_name in enumerate(models):
+            try:
+                response = await asyncio.wait_for(
+                    self._client.aio.models.generate_content(
+                        model=model_name,
+                        contents=contents,
+                        config=config,
+                    ),
+                    timeout=self.timeout,
+                )
+                reason = _check_response_finish(response)
+                logger.info(
+                    "Text generation completed (model=%s, finish_reason=%s)",
+                    model_name,
+                    reason or "unspecified",
+                )
+                answer = (getattr(response, "text", None) or "").strip()
+                if not answer:
+                    logger.info(
+                        "Text generation returned no text (model=%s, finish_reason=%s)",
+                        model_name,
+                        reason,
+                    )
+                    raise EmptyAIResponseError("The generation service returned no text.")
+                return answer
+            except (AIServiceError, AIConfigurationError) as exc:
+                is_transient = isinstance(exc, (ServiceUnavailableError, AIQuotaError, AITimeoutError))
+                if is_transient and idx + 1 < len(models):
+                    logger.warning(
+                        "Model %s hit %s; trying fallback model %s",
+                        model_name,
+                        type(exc).__name__,
+                        models[idx + 1],
+                    )
+                    continue
+                raise
+            except Exception as exc:
+                try:
+                    _raise_service_error(exc)
+                except (ServiceUnavailableError, AIQuotaError, AITimeoutError) as mapped:
+                    if idx + 1 < len(models):
+                        logger.warning(
+                            "Model %s hit %s; trying fallback model %s",
+                            model_name,
+                            type(mapped).__name__,
+                            models[idx + 1],
+                        )
+                        continue
+                    raise mapped from exc
+
+        raise ServiceUnavailableError("All configured models are temporarily unavailable.")
 
     async def generate_image_response(
         self,
@@ -198,67 +258,113 @@ class GeminiTextClient:
         user_input: str,
         image_bytes: bytes,
         mime_type: str,
-        max_output_tokens: int = 1800,
+        max_output_tokens: int = DEFAULT_MAX_OUTPUT_TOKENS,
     ) -> str:
         """Generate a multimodal response from a farmer image and text."""
-        try:
-            parts = [
-                types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
-                types.Part(text=user_input),
-            ]
-            response = await asyncio.wait_for(
-                self._client.aio.models.generate_content(
-                    model=self.model,
-                    contents=[types.Content(role="user", parts=parts)],
-                    config=self._config(instructions, max_output_tokens),
-                ),
-                timeout=self.timeout,
-            )
-            reason = _check_response_finish(response)
-            answer = (getattr(response, "text", None) or "").strip()
-            if not answer:
-                raise EmptyAIResponseError("The vision response returned no text.")
-            logger.info("Vision generation completed (finish_reason=%s)", reason or "unspecified")
-            return answer
-        except (AIServiceError, AIConfigurationError):
-            raise
-        except Exception as exc:
-            _raise_service_error(exc)
+        parts = [
+            types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
+            types.Part(text=user_input),
+        ]
+        contents = [types.Content(role="user", parts=parts)]
+        config = self._config(instructions, max_output_tokens)
+        models = self._candidate_models()
+
+        for idx, model_name in enumerate(models):
+            try:
+                response = await asyncio.wait_for(
+                    self._client.aio.models.generate_content(
+                        model=model_name,
+                        contents=contents,
+                        config=config,
+                    ),
+                    timeout=self.timeout,
+                )
+                reason = _check_response_finish(response)
+                answer = (getattr(response, "text", None) or "").strip()
+                if not answer:
+                    raise EmptyAIResponseError("The vision response returned no text.")
+                logger.info(
+                    "Vision generation completed (model=%s, finish_reason=%s)",
+                    model_name,
+                    reason or "unspecified",
+                )
+                return answer
+            except (AIServiceError, AIConfigurationError) as exc:
+                is_transient = isinstance(exc, (ServiceUnavailableError, AIQuotaError, AITimeoutError))
+                if is_transient and idx + 1 < len(models):
+                    continue
+                raise
+            except Exception as exc:
+                try:
+                    _raise_service_error(exc)
+                except (ServiceUnavailableError, AIQuotaError, AITimeoutError) as mapped:
+                    if idx + 1 < len(models):
+                        continue
+                    raise mapped from exc
+
+        raise ServiceUnavailableError("All configured vision models are temporarily unavailable.")
 
     async def generate_text_stream(
         self,
         *,
         instructions: str,
         user_input: str,
-        max_output_tokens: int = 1800,
+        max_output_tokens: int = DEFAULT_MAX_OUTPUT_TOKENS,
         conversation_history: Sequence[dict[str, str]] | None = None,
     ) -> AsyncIterator[str]:
-        """Yield text as it arrives from Gemini's native async stream."""
-        accumulated = False
-        try:
-            last_reason = None
-            async with asyncio.timeout(self.timeout):
-                stream = await self._client.aio.models.generate_content_stream(
-                    model=self.model,
-                    contents=self._contents(user_input, conversation_history),
-                    config=self._config(instructions, max_output_tokens),
+        """Yield text progressively from Gemini's async stream with fallback support."""
+        contents = self._contents(user_input, conversation_history)
+        config = self._config(instructions, max_output_tokens)
+        models = self._candidate_models()
+
+        for idx, model_name in enumerate(models):
+            accumulated = False
+            try:
+                last_reason = None
+                async with asyncio.timeout(self.timeout):
+                    stream = await self._client.aio.models.generate_content_stream(
+                        model=model_name,
+                        contents=contents,
+                        config=config,
+                    )
+                    async for chunk in stream:
+                        last_reason = _check_response_finish(chunk) or last_reason
+                        text = getattr(chunk, "text", None) or ""
+                        if text:
+                            accumulated = True
+                            yield text
+                logger.info(
+                    "Streaming text generation completed (model=%s, finish_reason=%s)",
+                    model_name,
+                    last_reason or "unspecified",
                 )
-                async for chunk in stream:
-                    last_reason = _check_response_finish(chunk) or last_reason
-                    text = (getattr(chunk, "text", None) or "")
-                    if text:
-                        accumulated = True
-                        yield text
-            logger.info(
-                "Streaming text generation completed (finish_reason=%s)",
-                last_reason or "unspecified",
-            )
-            if not accumulated:
-                raise EmptyAIResponseError("The generation service returned no text.")
-        except (AIServiceError, AIConfigurationError):
-            raise
-        except Exception as exc:
-            _raise_service_error(exc)
+                if not accumulated:
+                    raise EmptyAIResponseError("The generation service returned no text.")
+                return
+            except (AIServiceError, AIConfigurationError) as exc:
+                is_transient = isinstance(exc, (ServiceUnavailableError, AIQuotaError, AITimeoutError))
+                if not accumulated and is_transient and idx + 1 < len(models):
+                    logger.warning(
+                        "Stream on %s failed before tokens with %s; trying %s",
+                        model_name,
+                        type(exc).__name__,
+                        models[idx + 1],
+                    )
+                    continue
+                raise
+            except Exception as exc:
+                try:
+                    _raise_service_error(exc)
+                except (ServiceUnavailableError, AIQuotaError, AITimeoutError) as mapped:
+                    if not accumulated and idx + 1 < len(models):
+                        logger.warning(
+                            "Stream on %s failed before tokens with %s; trying %s",
+                            model_name,
+                            type(mapped).__name__,
+                            models[idx + 1],
+                        )
+                        continue
+                    raise mapped from exc
 
     async def close(self) -> None:
         """Close the asynchronous API client."""

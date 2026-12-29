@@ -295,6 +295,9 @@ h3 { line-height: 1.25; }
 .crop-doctor-candidates li span { font-size: .75rem; font-weight: 750; }
 .crop-doctor-candidates li strong { color: var(--color-primary); font-family: var(--font-serif); }
 .crop-doctor-candidates > small { display: block; color: #80664d; font-size: .64rem; line-height: 1.5; }
+.crop-doctor-observations { display: grid; gap: 4px; margin: 9px 0; border: 1px solid var(--color-border); background: var(--color-background); padding: 8px; }
+.crop-doctor-observations b { color: var(--color-primary); font-size: .68rem; }
+.crop-doctor-observations span { color: var(--color-muted); font-size: .64rem; line-height: 1.45; }
 .crop-doctor-abstained { display: flex; align-items: center; gap: 6px; margin: 7px 0 !important; color: #8a5b40; font-size: .68rem; font-weight: 800; }
 .crop-doctor-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
 .crop-doctor-chips button { border: 1px solid #bfd0bb; background: #edf4ea; color: var(--color-primary); padding: 6px 9px; cursor: pointer; font-size: .68rem; font-weight: 800; }
@@ -334,6 +337,12 @@ h3 { line-height: 1.25; }
 .crop-doctor-engine-status strong { color: var(--color-primary); font-size: .78rem; }
 .crop-doctor-engine-status small { margin-top: 3px; color: var(--color-muted); font-size: .65rem; }
 .crop-doctor-engine-card > p { margin: 12px 0 14px; color: var(--color-muted); font-size: .75rem; line-height: 1.6; }
+.crop-doctor-metrics { display: grid; gap: 8px; margin: 12px 0 14px; border: 1px solid var(--color-border); background: var(--color-background); padding: 11px; }
+.crop-doctor-metrics > strong { color: var(--color-primary); font-size: .76rem; }
+.crop-doctor-metrics small { color: var(--color-muted); font-size: .64rem; line-height: 1.5; }
+.crop-doctor-metrics > div { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.crop-doctor-metrics > div span { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--color-border); padding: 5px 0; color: var(--color-muted); font-size: .66rem; }
+.crop-doctor-metrics > div b { color: var(--color-primary); }
 .crop-doctor-engine-card > button { width: 100%; min-height: 40px; border: 0; background: var(--color-primary); color: white; cursor: pointer; font-weight: 800; }
 
 @media (max-width: 980px) {
@@ -1735,4 +1744,504 @@ h3 { line-height: 1.25; }
 @media (max-width: 380px) {
   .assistant-chat-status { font-size: 0; }
   .assistant-chat-status > span { width: 9px; height: 9px; }
+}
+
+
+/* === AGROVANTA Editorial-Botanical Conversational Desk (Ask AGROVANTA) === */
+.agro-desk-shell {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  background: #f5f3ed;
+  color: #1c2b22;
+}
+.agro-desk-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px clamp(14px, 3vw, 32px);
+  background: #fbfaf6;
+  border-bottom: 1px solid #e1e3da;
+}
+.agro-desk-topbar-left,
+.agro-desk-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.agro-desk-icon-btn,
+.agro-desk-context-btn,
+.agro-desk-new-btn {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 9px;
+  padding: 0 12px;
+  font-size: .78rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease;
+}
+.agro-desk-icon-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: #2c4436;
+}
+.agro-desk-icon-btn:hover { background: #edf1e8; }
+.agro-desk-identity {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: inherit;
+}
+.agro-desk-logo-wrap {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: #174c38;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.agro-desk-logo {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  filter: brightness(0) invert(1);
+}
+.agro-desk-identity strong {
+  display: block;
+  font-size: .95rem;
+  letter-spacing: .02em;
+  color: #163325;
+}
+.agro-desk-identity small {
+  display: block;
+  font-size: .72rem;
+  color: #5b6d62;
+}
+.agro-desk-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #eef2ea;
+  color: #365242;
+  font-size: .72rem;
+  font-weight: 650;
+}
+.agro-desk-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #8c9c92;
+}
+.agro-desk-status.is-ready .agro-desk-status-dot { background: #1e8e5a; }
+.agro-desk-status.is-offline .agro-desk-status-dot,
+.agro-desk-status.is-setup .agro-desk-status-dot { background: #c97a3d; }
+.agro-desk-context-btn {
+  border: 1px solid #d4dcd1;
+  background: #fff;
+  color: #244735;
+}
+.agro-desk-context-btn.is-active {
+  border-color: #1f6e4e;
+  background: #eaf4ee;
+}
+.agro-desk-context-btn em {
+  font-style: normal;
+  background: #1f6e4e;
+  color: #fff;
+  border-radius: 999px;
+  padding: 1px 6px;
+  font-size: .68rem;
+}
+.agro-desk-new-btn {
+  border: 1px solid #174c38;
+  background: #174c38;
+  color: #fff;
+}
+.agro-desk-new-btn:hover:not(:disabled) { background: #123c2c; }
+.agro-desk-new-btn:disabled { opacity: .55; cursor: default; }
+
+.agro-desk-context-strip {
+  background: #eef2e8;
+  border-bottom: 1px solid #dce2d5;
+  padding: 9px clamp(14px, 3vw, 32px);
+}
+.agro-desk-context-inner {
+  max-width: 880px;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.agro-desk-context-inner label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #fff;
+  border: 1px solid #d3dcd0;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: .74rem;
+  color: #365242;
+}
+.agro-desk-context-inner input {
+  border: 0;
+  outline: 0;
+  background: transparent;
+  width: 145px;
+  font-size: .76rem;
+  color: #1b2b22;
+}
+.agro-desk-context-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: transparent;
+  color: #7c4d32;
+  font-size: .73rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.agro-desk-stream {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 24px clamp(14px, 4vw, 36px) 32px;
+}
+.agro-desk-stream-inner {
+  max-width: 860px;
+  margin: 0 auto;
+}
+.agro-desk-hero {
+  text-align: center;
+  padding: 28px 12px 16px;
+}
+.agro-desk-hero-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #e3efe7;
+  color: #18573e;
+  font-size: .74rem;
+  font-weight: 700;
+  margin-bottom: 14px;
+}
+.agro-desk-hero h1 {
+  margin: 0 auto 10px;
+  max-width: 640px;
+  font-family: var(--font-serif, Georgia, serif);
+  font-size: clamp(1.35rem, 2.5vw, 1.85rem);
+  line-height: 1.25;
+  color: #172b20;
+}
+.agro-desk-hero > p {
+  max-width: 600px;
+  margin: 0 auto 24px;
+  color: #536459;
+  font-size: .88rem;
+  line-height: 1.6;
+}
+.agro-desk-prompt-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  text-align: left;
+}
+.agro-desk-prompt-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 15px 16px;
+  border: 1px solid #dce1d6;
+  border-radius: 12px;
+  background: #fcfbf8;
+  cursor: pointer;
+  text-align: left;
+  transition: transform .12s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.agro-desk-prompt-card:hover {
+  border-color: #2a7856;
+  background: #fff;
+  box-shadow: 0 6px 18px rgba(23, 60, 44, .06);
+  transform: translateY(-1px);
+}
+.agro-desk-prompt-cat {
+  font-size: .68rem;
+  font-weight: 750;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: #276e4f;
+}
+.agro-desk-prompt-card strong {
+  font-size: .85rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: #1e3126;
+}
+
+.agro-desk-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 24px;
+}
+.agro-desk-query-row {
+  display: flex;
+  justify-content: flex-end;
+}
+.agro-desk-query-card {
+  max-width: min(78%, 620px);
+  background: #174c38;
+  color: #f7faf7;
+  border-radius: 16px 16px 4px 16px;
+  padding: 12px 16px 9px;
+  box-shadow: 0 2px 8px rgba(20, 56, 41, .12);
+}
+.agro-desk-query-card p {
+  margin: 0;
+  font-size: .92rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.agro-desk-query-photo {
+  width: min(260px, 100%);
+  max-height: 210px;
+  object-fit: cover;
+  border-radius: 10px;
+  margin-bottom: 8px;
+}
+.agro-desk-query-meta {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 5px;
+  font-size: .67rem;
+  color: #bfd7ca;
+}
+
+.agro-desk-response-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.agro-desk-response-avatar {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 10px;
+  background: #e2eee6;
+  border: 1px solid #c6dcd0;
+  display: grid;
+  place-items: center;
+}
+.agro-desk-response-logo {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+.agro-desk-response-card {
+  flex: 1 1 auto;
+  min-width: 0;
+  background: #fff;
+  border: 1px solid #dfe3d8;
+  border-radius: 4px 16px 16px 16px;
+  padding: 14px 18px 11px;
+  box-shadow: 0 2px 10px rgba(25, 42, 32, .04);
+}
+.agro-desk-response-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.agro-desk-response-author {
+  font-size: .72rem;
+  font-weight: 800;
+  letter-spacing: .04em;
+  color: #18573e;
+}
+.agro-desk-nlp-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eef4ef;
+  color: #2f5e47;
+  font-size: .67rem;
+  font-weight: 650;
+  text-transform: capitalize;
+}
+.agro-desk-caution-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fdf2e9;
+  color: #9a5828;
+  font-size: .67rem;
+  font-weight: 700;
+}
+.agro-desk-copy-btn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid #e2e6dd;
+  border-radius: 7px;
+  background: #fafaf7;
+  padding: 3px 8px;
+  font-size: .69rem;
+  color: #465a4e;
+  cursor: pointer;
+}
+.agro-desk-copy-btn:hover { background: #eef3ec; }
+.agro-desk-response-body {
+  font-size: .93rem;
+  line-height: 1.68;
+  color: #1f2e25;
+}
+.agro-desk-response-body .assistant-markdown h3 {
+  margin: 12px 0 6px;
+  font-size: 1rem;
+  color: #163a2a;
+}
+.agro-desk-response-body .assistant-markdown p { margin: 0 0 10px; }
+.agro-desk-response-body .assistant-markdown ul,
+.agro-desk-response-body .assistant-markdown ol { margin: 6px 0 10px; padding-left: 20px; }
+.agro-desk-error-text { color: #9c382c; margin: 0; }
+.agro-desk-historical-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 2px;
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: #f8f4ea;
+  color: #7a5c32;
+  font-size: .72rem;
+}
+.agro-desk-followups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #eef0e9;
+}
+.agro-desk-followups button {
+  border: 1px solid #d5e2d7;
+  border-radius: 999px;
+  background: #f6faf6;
+  padding: 6px 12px;
+  color: #1c563d;
+  font-size: .76rem;
+  cursor: pointer;
+  text-align: left;
+}
+.agro-desk-followups button:hover:not(:disabled) {
+  background: #e7f2ea;
+  border-color: #8ab499;
+}
+.agro-desk-response-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+.agro-desk-time {
+  margin-left: auto;
+  font-size: .66rem;
+  color: #77857c;
+}
+
+.agro-desk-dock {
+  background: #fbfaf6;
+  border-top: 1px solid #e1e3da;
+  padding: 10px clamp(14px, 3vw, 32px) 9px;
+}
+.agro-desk-composer-card {
+  max-width: 860px;
+  margin: 0 auto;
+  background: #fff;
+  border: 1px solid #cfd8cc;
+  border-radius: 14px;
+  padding: 10px 12px 8px;
+  box-shadow: 0 3px 14px rgba(22, 46, 33, .05);
+}
+.agro-desk-composer-card:focus-within {
+  border-color: #1f6e4e;
+  box-shadow: 0 0 0 3px rgba(31, 110, 78, .12);
+}
+.agro-desk-input-wrap textarea {
+  width: 100%;
+  min-height: 46px;
+  max-height: 150px;
+  border: 0;
+  outline: 0;
+  resize: vertical;
+  background: transparent;
+  color: #1a2920;
+  font-size: .93rem;
+  line-height: 1.48;
+  padding: 2px 4px;
+}
+.agro-desk-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 7px;
+  border-top: 1px solid #eff2eb;
+}
+.agro-desk-toolbar-left,
+.agro-desk-toolbar-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+.agro-desk-char-count {
+  font-size: .68rem;
+  color: #7c8980;
+}
+.agro-desk-send-btn,
+.agro-desk-stop-btn {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 0;
+  border-radius: 10px;
+  padding: 0 15px;
+  font-size: .8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.agro-desk-send-btn {
+  background: #174c38;
+  color: #fff;
+}
+.agro-desk-send-btn:hover:not(:disabled) { background: #113a2a; }
+.agro-desk-send-btn:disabled { background: #9db0a6; cursor: default; }
+.agro-desk-stop-btn {
+  background: #a53d2f;
+  color: #fff;
+}
+
+@media (max-width: 720px) {
+  .agro-desk-prompt-grid { grid-template-columns: 1fr; }
+  .agro-desk-query-card { max-width: 90%; }
+  .agro-desk-icon-btn span,
+  .agro-desk-new-btn span { display: none; }
 }

@@ -1,0 +1,154 @@
+[
+  {
+    "case": "independent",
+    "question": "What is photosynthesis?",
+    "intent": "general_education",
+    "is_follow_up": false,
+    "resolved": "Explain crop rotation. — Follow-up: What is photosynthesis?",
+    "correct_contract": false
+  },
+  {
+    "case": "short",
+    "question": "Define pH.",
+    "intent": "general_education",
+    "is_follow_up": false,
+    "resolved": "Explain crop rotation. — Follow-up: Define pH.",
+    "correct_contract": false
+  },
+  {
+    "case": "independent2",
+    "question": "Explain nitrogen fixation.",
+    "intent": "general_education",
+    "is_follow_up": false,
+    "resolved": "Explain crop rotation. — Follow-up: Explain nitrogen fixation.",
+    "correct_contract": false
+  },
+  {
+    "case": "independent3",
+    "question": "What is drip irrigation?",
+    "intent": "general_education",
+    "is_follow_up": false,
+    "resolved": "Explain crop rotation. — Follow-up: What is drip irrigation?",
+    "correct_contract": false
+  },
+  {
+    "case": "season",
+    "question": "What are Rabi crops?",
+    "intent": "agricultural_advisory",
+    "is_follow_up": false,
+    "resolved": "Explain crop rotation. — Follow-up: What are Rabi crops?",
+    "correct_contract": false
+  },
+  {
+    "case": "example",
+    "question": "Give me an example using rice.",
+    "intent": "agricultural_advisory",
+    "is_follow_up": false,
+    "resolved": "Explain crop rotation. — Follow-up: Give me an example using rice.",
+    "correct_contract": false
+  },
+  {
+    "case": "pronoun",
+    "question": "How does it help soil?",
+    "intent": "general_education",
+    "is_follow_up": false,
+    "resolved": "Explain crop rotation. — Follow-up: How does it help soil?",
+    "correct_contract": false
+  },
+  {
+    "case": "simpler",
+    "question": "Explain that in simpler language.",
+    "intent": "agricultural_advisory",
+    "is_follow_up": false,
+    "resolved": "Explain crop rotation. — Follow-up: Explain that in simpler language.",
+    "correct_contract": false
+  },
+  {
+    "case": "summer",
+    "question": "What about during summer?",
+    "intent": "agricultural_advisory",
+    "is_follow_up": false,
+    "resolved": "Explain crop rotation. — Follow-up: What about during summer?",
+    "correct_contract": false
+  },
+  {
+    "case": "another",
+    "question": "Can you give another example?",
+    "intent": "agricultural_advisory",
+    "is_follow_up": false,
+    "resolved": "Explain crop rotation. — Follow-up: Can you give another example?",
+    "correct_contract": false
+  },
+  {
+    "case": "why",
+    "question": "Why does this happen?",
+    "intent": "agricultural_advisory",
+    "is_follow_up": false,
+    "resolved": "Explain crop rotation. — Follow-up: Why does this happen?",
+    "correct_contract": false
+  },
+  {
+    "case": "advantages",
+    "question": "What are its advantages?",
+    "intent": "agricultural_advisory",
+    "is_follow_up": false,
+    "resolved": "Explain crop rotation. — Follow-up: What are its advantages?",
+    "correct_contract": false
+  },
+  {
+    "case": "topicchange",
+    "question": "What is photosynthesis?",
+    "intent": "general_education",
+    "is_follow_up": false,
+    "resolved": "Explain crop rotation. — Follow-up: What is photosynthesis?",
+    "correct_contract": false
+  },
+  {
+    "case": "clarification",
+    "question": "Which crop?",
+    "intent": "agricultural_advisory",
+    "is_follow_up": false,
+    "resolved": "Which crop?",
+    "correct_contract": true
+  },
+  {
+    "case": "bn",
+    "question": "??? ?????? ?????? ??????? ????",
+    "intent": "agricultural_advisory",
+    "is_follow_up": false,
+    "resolved": "Explain crop rotation. — Follow-up: ??? ?????? ?????? ??????? ????",
+    "correct_contract": false
+  },
+  {
+    "case": "hi",
+    "question": "?? ?????? ?? ??? ???? ???? ???",
+    "intent": "agricultural_advisory",
+    "is_follow_up": false,
+    "resolved": "Explain crop rotation. — Follow-up: ?? ?????? ?? ??? ???? ???? ???",
+    "correct_contract": false
+  },
+  {
+    "case": "te",
+    "question": "??? ????? ??? ?????????????",
+    "intent": "agricultural_advisory",
+    "is_follow_up": false,
+    "resolved": "Explain crop rotation. — Follow-up: ??? ????? ??? ?????????????",
+    "correct_contract": false
+  },
+  {
+    "case": "ta",
+    "question": "??? ????????? ?????? ???????",
+    "intent": "agricultural_advisory",
+    "is_follow_up": false,
+    "resolved": "Explain crop rotation. — Follow-up: ??? ????????? ?????? ???????",
+    "correct_contract": false
+  },
+  {
+    "case": "pa",
+    "question": "?? ????? ?? ????? ??? ???? ???",
+    "intent": "agricultural_advisory",
+    "is_follow_up": false,
+    "resolved": "Explain crop rotation. — Follow-up: ?? ????? ?? ????? ??? ???? ???",
+    "correct_contract": false
+  }
+]

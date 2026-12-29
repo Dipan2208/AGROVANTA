@@ -1,0 +1,64 @@
+[
+  {
+    "case": "crop_rotation_multi_turn",
+    "history": [
+      {
+        "role": "user",
+        "content": "Explain crop rotation."
+      },
+      {
+        "role": "assistant",
+        "content": "Crop rotation alternates crops to maintain soil health."
+      },
+      {
+        "role": "user",
+        "content": "What are its benefits?"
+      },
+      {
+        "role": "assistant",
+        "content": "It can improve soil and interrupt pest cycles."
+      }
+    ],
+    "new_user_message": "What about rice?",
+    "expected_intent": "conversational_followup",
+    "actual_intent": "conversational_followup",
+    "context_attached": true,
+    "final_resolved_question": "What are its benefits? — Follow-up: What about rice?",
+    "pass": true
+  },
+  {
+    "case": "topic_change_then_context",
+    "history": [
+      {
+        "role": "user",
+        "content": "Explain crop rotation."
+      },
+      {
+        "role": "assistant",
+        "content": "Crop rotation alternates crops to maintain soil health."
+      },
+      {
+        "role": "user",
+        "content": "What are its benefits?"
+      },
+      {
+        "role": "assistant",
+        "content": "It can improve soil and interrupt pest cycles."
+      },
+      {
+        "role": "user",
+        "content": "What is photosynthesis?"
+      },
+      {
+        "role": "assistant",
+        "content": "Plants use light to make sugars."
+      }
+    ],
+    "new_user_message": "What are its benefits?",
+    "expected_intent": "conversational_followup",
+    "actual_intent": "conversational_followup",
+    "context_attached": true,
+    "final_resolved_question": "What is photosynthesis? — Follow-up: What are its benefits?",
+    "pass": true
+  }
+]

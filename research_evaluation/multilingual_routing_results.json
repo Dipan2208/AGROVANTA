@@ -1,0 +1,248 @@
+[
+  {
+    "language": "en",
+    "followup": {
+      "case": "en_followup",
+      "history": [
+        {
+          "role": "user",
+          "content": "Explain crop rotation and its soil benefits."
+        },
+        {
+          "role": "assistant",
+          "content": "Crop rotation alternates crops and can improve soil structure and nutrient balance."
+        }
+      ],
+      "new_user_message": "What about rice?",
+      "expected_intent": "conversational_followup",
+      "actual_intent": "conversational_followup",
+      "context_attached": true,
+      "final_resolved_question": "Explain crop rotation and its soil benefits. — Follow-up: What about rice?",
+      "pass": true
+    },
+    "independent": {
+      "case": "en_independent",
+      "history": [
+        {
+          "role": "user",
+          "content": "Explain crop rotation and its soil benefits."
+        },
+        {
+          "role": "assistant",
+          "content": "Crop rotation alternates crops and can improve soil structure and nutrient balance."
+        }
+      ],
+      "new_user_message": "What is photosynthesis?",
+      "expected_intent": "general_education",
+      "actual_intent": "general_education",
+      "context_attached": false,
+      "final_resolved_question": "What is photosynthesis?",
+      "pass": true
+    }
+  },
+  {
+    "language": "bn",
+    "followup": {
+      "case": "bn_followup",
+      "history": [
+        {
+          "role": "user",
+          "content": "Explain crop rotation and its soil benefits."
+        },
+        {
+          "role": "assistant",
+          "content": "Crop rotation alternates crops and can improve soil structure and nutrient balance."
+        }
+      ],
+      "new_user_message": "????? ???????? ?? ????",
+      "expected_intent": "conversational_followup",
+      "actual_intent": "agricultural_advisory",
+      "context_attached": false,
+      "final_resolved_question": "????? ???????? ?? ????",
+      "pass": false
+    },
+    "independent": {
+      "case": "bn_independent",
+      "history": [
+        {
+          "role": "user",
+          "content": "Explain crop rotation and its soil benefits."
+        },
+        {
+          "role": "assistant",
+          "content": "Crop rotation alternates crops and can improve soil structure and nutrient balance."
+        }
+      ],
+      "new_user_message": "????????????? ???",
+      "expected_intent": "general_education",
+      "actual_intent": "agricultural_advisory",
+      "context_attached": false,
+      "final_resolved_question": "????????????? ???",
+      "pass": false
+    }
+  },
+  {
+    "language": "hi",
+    "followup": {
+      "case": "hi_followup",
+      "history": [
+        {
+          "role": "user",
+          "content": "Explain crop rotation and its soil benefits."
+        },
+        {
+          "role": "assistant",
+          "content": "Crop rotation alternates crops and can improve soil structure and nutrient balance."
+        }
+      ],
+      "new_user_message": "??? ?? ??? ???? ?????",
+      "expected_intent": "conversational_followup",
+      "actual_intent": "agricultural_advisory",
+      "context_attached": false,
+      "final_resolved_question": "??? ?? ??? ???? ?????",
+      "pass": false
+    },
+    "independent": {
+      "case": "hi_independent",
+      "history": [
+        {
+          "role": "user",
+          "content": "Explain crop rotation and its soil benefits."
+        },
+        {
+          "role": "assistant",
+          "content": "Crop rotation alternates crops and can improve soil structure and nutrient balance."
+        }
+      ],
+      "new_user_message": "?????? ???????? ???? ???",
+      "expected_intent": "general_education",
+      "actual_intent": "agricultural_advisory",
+      "context_attached": false,
+      "final_resolved_question": "?????? ???????? ???? ???",
+      "pass": false
+    }
+  },
+  {
+    "language": "te",
+    "followup": {
+      "case": "te_followup",
+      "history": [
+        {
+          "role": "user",
+          "content": "Explain crop rotation and its soil benefits."
+        },
+        {
+          "role": "assistant",
+          "content": "Crop rotation alternates crops and can improve soil structure and nutrient balance."
+        }
+      ],
+      "new_user_message": "??? ??????? ??? ????????",
+      "expected_intent": "conversational_followup",
+      "actual_intent": "agricultural_advisory",
+      "context_attached": false,
+      "final_resolved_question": "??? ??????? ??? ????????",
+      "pass": false
+    },
+    "independent": {
+      "case": "te_independent",
+      "history": [
+        {
+          "role": "user",
+          "content": "Explain crop rotation and its soil benefits."
+        },
+        {
+          "role": "assistant",
+          "content": "Crop rotation alternates crops and can improve soil structure and nutrient balance."
+        }
+      ],
+      "new_user_message": "???????? ?????????? ???? ??????",
+      "expected_intent": "general_education",
+      "actual_intent": "agricultural_advisory",
+      "context_attached": false,
+      "final_resolved_question": "???????? ?????????? ???? ??????",
+      "pass": false
+    }
+  },
+  {
+    "language": "ta",
+    "followup": {
+      "case": "ta_followup",
+      "history": [
+        {
+          "role": "user",
+          "content": "Explain crop rotation and its soil benefits."
+        },
+        {
+          "role": "assistant",
+          "content": "Crop rotation alternates crops and can improve soil structure and nutrient balance."
+        }
+      ],
+      "new_user_message": "?????????? ?????? ??????????",
+      "expected_intent": "conversational_followup",
+      "actual_intent": "agricultural_advisory",
+      "context_attached": false,
+      "final_resolved_question": "?????????? ?????? ??????????",
+      "pass": false
+    },
+    "independent": {
+      "case": "ta_independent",
+      "history": [
+        {
+          "role": "user",
+          "content": "Explain crop rotation and its soil benefits."
+        },
+        {
+          "role": "assistant",
+          "content": "Crop rotation alternates crops and can improve soil structure and nutrient balance."
+        }
+      ],
+      "new_user_message": "????????????? ??????? ?????",
+      "expected_intent": "general_education",
+      "actual_intent": "agricultural_advisory",
+      "context_attached": false,
+      "final_resolved_question": "????????????? ??????? ?????",
+      "pass": false
+    }
+  },
+  {
+    "language": "pa",
+    "followup": {
+      "case": "pa_followup",
+      "history": [
+        {
+          "role": "user",
+          "content": "Explain crop rotation and its soil benefits."
+        },
+        {
+          "role": "assistant",
+          "content": "Crop rotation alternates crops and can improve soil structure and nutrient balance."
+        }
+      ],
+      "new_user_message": "???? ?? ?? ????? ???????",
+      "expected_intent": "conversational_followup",
+      "actual_intent": "agricultural_advisory",
+      "context_attached": false,
+      "final_resolved_question": "???? ?? ?? ????? ???????",
+      "pass": false
+    },
+    "independent": {
+      "case": "pa_independent",
+      "history": [
+        {
+          "role": "user",
+          "content": "Explain crop rotation and its soil benefits."
+        },
+        {
+          "role": "assistant",
+          "content": "Crop rotation alternates crops and can improve soil structure and nutrient balance."
+        }
+      ],
+      "new_user_message": "??????? ????????? ?? ???",
+      "expected_intent": "general_education",
+      "actual_intent": "agricultural_advisory",
+      "context_attached": false,
+      "final_resolved_question": "??????? ????????? ?? ???",
+      "pass": false
+    }
+  }
+]

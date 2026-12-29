@@ -16,6 +16,13 @@ export async function checkHealth() {
   return response.json()
 }
 
+export async function getInferenceStats() {
+  const response = await fetch(`${API_BASE_URL}/api/v1/inference/stats`)
+  const payload = await response.json().catch(() => null)
+  if (!response.ok) throw new Error(payload?.detail?.message || 'Evaluation statistics are unavailable.')
+  return payload
+}
+
 export async function checkChatStatus() {
   const response = await fetch(`${API_BASE_URL}/api/v1/chat/status`)
   const payload = await response.json().catch(() => null)
@@ -127,6 +134,7 @@ export async function askAgrovanta({
   season,
   conversation_history = [],
   onToken,
+  signal,
 }) {
   let response
 
@@ -134,6 +142,7 @@ export async function askAgrovanta({
     response = await fetch(`${API_BASE_URL}/api/v1/chat/stream`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal,
       body: JSON.stringify({
         question,
         original_question,
@@ -145,7 +154,8 @@ export async function askAgrovanta({
         conversation_history,
       }),
     })
-  } catch {
+  } catch (err) {
+    if (err?.name === 'AbortError') throw err
     throw new Error('Could not connect to the AGROVANTA AI service.')
   }
 

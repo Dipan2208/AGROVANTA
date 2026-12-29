@@ -116,7 +116,7 @@ def test_generate_text_uses_gemini_api():
     assert request["contents"] == "What is crop rotation?"
     assert request["config"].system_instruction == "Answer clearly."
     assert request["config"].max_output_tokens == 1800
-    assert request["config"].temperature == 0.8
+    assert request["config"].temperature == 0.45
     assert request["config"].candidate_count == 1
 
 

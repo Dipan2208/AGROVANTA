@@ -5,349 +5,491 @@
   <strong>An AI-powered agricultural assistance system integrating multilingual natural language processing, plant disease image classification, and knowledge-based agricultural advisory.</strong>
 </p>
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Project-Research%20%26%20Development-315C3B" />
-  <img src="https://img.shields.io/badge/Domain-AI%20%2F%20ML-557A46" />
-  <img src="https://img.shields.io/badge/Deep%20Learning-MobileNetV2-6B8E23" />
-  <img src="https://img.shields.io/badge/Status-In%20Development-D69E36" />
-</p>
+AGROVANTA is a research-oriented farmer advisory application that combines:
 
----
+- a React and Vite web interface,
+- a FastAPI backend,
+- an experimental 38-class MobileNetV2 plant-image classifier,
+- Gemini-based multilingual text and image assistance,
+- and a bounded, local KCC-Pairs knowledge retrieval pilot.
 
-## 1. Project Overview
+The repository is an implemented prototype, not a certified agricultural diagnosis or advisory service. Image outputs are candidate scores, not confirmed diagnoses. KCC results are historical records, not verified current recommendations.
 
-AGROVANTA is a research-oriented agricultural advisory platform designed to make agricultural information more accessible through artificial intelligence.
+## 1. Problem Statement
 
-The system aims to combine multilingual text-based query understanding with image-based plant disease classification. Farmers can interact with the platform by describing crop-related problems, uploading images of affected plants, or providing both forms of input.
+Farmers may need to interpret crop symptoms and obtain agricultural information in a language they understand. Existing sources are often fragmented, difficult to compare, or inaccessible to users who do not communicate in English.
 
-The proposed system processes textual queries to identify the language, intent, crop names, and relevant symptoms. Uploaded plant images are analysed using a deep learning model to identify potential disease categories. These outputs are intended to be combined to retrieve relevant information from a curated agricultural knowledge base and generate context-aware responses.
+AGROVANTA investigates an integrated workflow for:
 
-The project places particular emphasis on multilingual accessibility, text–image context integration, reliable information retrieval, and uncertainty handling.
+- submitting an agricultural question,
+- selecting one of six interface languages,
+- uploading a plant photograph for candidate disease-class screening,
+- requesting Gemini-assisted text or image responses,
+- retrieving a small local sample of historical Kisan Call Centre (KCC) records,
+- and communicating uncertainty and safety boundaries.
 
-## 2. Internship Programme
+The text chat and image classifier are implemented as separate paths. The current code does not establish a validated multimodal diagnosis pipeline.
 
-This project is being developed as part of:
+## 2. Objectives
 
-**IIIT Allahabad – Winter Internship & Project Certificate Programme on Deep Learning Technology and Applications (DeLTA 2026).**
+1. Provide a multilingual farmer-facing web interface.
+2. Detect supported Indic scripts and Romanized-language hints.
+3. Maintain conversational context and classify general agricultural intent.
+4. Use a fine-tuned MobileNetV2 model for experimental candidate plant-disease labels.
+5. Retrieve historical KCC records using a local SQLite FTS5 index.
+6. Protect users from unsupported dosage, mixing, and pesticide instructions.
+7. Preserve dataset, model, provenance, and uncertainty limitations in the public interface.
 
-The internship focuses on applying deep learning concepts to a practical agricultural problem through dataset preparation, model development, experimentation, system integration, and research documentation.
+## 3. Verified Key Features
 
-## 3. Problem Statement
+- React SPA with Home, Plant Health, Ask AGROVANTA, Crop Advisory, Knowledge Centre, and About pages.
+- Persistent language preference in browser local storage.
+- English, Bengali, Hindi, Telugu, Tamil, and Punjabi UI/API language codes.
+- Script-level and Romanized-language hint detection.
+- Streaming Gemini chat through Server-Sent Events.
+- Text translation through Gemini.
+- Crop Doctor image-and-text assistance through Gemini.
+- Independent `/api/v1/predict` 38-class image classifier.
+- Candidate scores, quality warnings, entropy, OOD suspicion, and explicit abstention.
+- Local SQLite FTS5/BM25 KCC retrieval with exact metadata filters.
+- KCC candidate withholding for conservative safety flags.
+- API health, chat status, and saved held-out evaluation-statistics endpoints.
 
-Farmers frequently face difficulties accessing reliable and understandable agricultural information because of:
+## 4. Supported Languages
 
-- Language barriers between farmers and existing digital advisory platforms.
-- Limited access to agricultural experts and timely guidance.
-- Difficulty identifying crop diseases from visible symptoms.
-- Lack of contextual information when using image-only disease classification systems.
-- Fragmented agricultural information across different sources.
+The implementation defines and accepts these language codes:
 
-Text-based advisory systems may not adequately interpret visual crop symptoms, while image classifiers generally do not consider the farmer's description or surrounding context.
+| Code | Language |
+|---|---|
+| `en` | English |
+| `bn` | Bengali |
+| `hi` | Hindi |
+| `te` | Telugu |
+| `ta` | Tamil |
+| `pa` | Punjabi |
 
-AGROVANTA explores an integrated approach that combines textual and visual information to improve the relevance of agricultural guidance.
+The frontend stores the selected code and sends it to chat, translation, and Crop Doctor endpoints.
 
-## 4. Research Objectives
+### Language Implementation
 
-The primary objectives are:
+The actual detector is a lightweight Unicode-script and lexical implementation:
 
-1. Develop a multilingual interface for agricultural question answering.
-2. Implement language identification and agricultural query processing.
-3. Extract relevant agricultural entities such as crop names, diseases, and symptoms.
-4. Develop a deep learning-based plant disease image classification component.
-5. Integrate textual information and visual predictions for context-aware retrieval.
-6. Build a curated agricultural knowledge base using reliable sources.
-7. Generate responses with supporting information and source references.
-8. Incorporate uncertainty handling to reduce the risk of presenting unreliable predictions as confirmed diagnoses.
+- counts Devanagari, Bengali, Gurmukhi, Tamil, and Telugu script characters,
+- treats remaining Latin text as English unless at least two Romanized hints match,
+- recognizes limited Romanized hint lists for Hindi, Bengali, Telugu, Tamil, and Punjabi,
+- marks text as code-switched when mixed Indic script and Latin text are detected,
+- and does not use a dedicated language-detection library or language model.
 
-## 5. Proposed System Architecture
+This is not proven six-language query understanding. Repository routing artifacts show mixed and incomplete performance outside English, and they must not be treated as statistically representative multilingual evaluation.
 
-The proposed workflow consists of the following components:
+## 5. System Architecture
 
-```text
-              FARMER / WEB INTERFACE
-                       |
-             Text Query / Plant Image
-                       |
-             INPUT PROCESSING LAYER
-                 /           \
-                /             \
-       TEXT PROCESSING     IMAGE ANALYSIS
-       - Language ID       - Image validation
-       - Normalisation     - Image preprocessing
-       - Intent detection  - Disease classification
-       - Entity extraction - Prediction scores
-                \             /
-                 \           /
-              CONTEXT INTEGRATION
-                       |
-             AGRICULTURAL KNOWLEDGE
-                   RETRIEVAL
-                       |
-            CONTEXT-AWARE RESPONSE
-                       |
-             MULTILINGUAL OUTPUT
-                       |
-                FARMER ADVISORY
+```mermaid
+flowchart LR
+    U[Farmer] --> F[React + Vite frontend]
+    F -->|JSON / SSE| B[FastAPI backend]
+    F -->|multipart image| B
+
+    B --> NLP[Language detection and intent heuristics]
+    NLP --> C[Gemini text client]
+    C --> G[Google Gemini API]
+
+    B --> I[MobileNetV2 inference]
+    I --> M[38-class candidate scores]
+
+    B --> R[SQLite FTS5 KCC retriever]
+    R --> K[10,000-record local pilot]
+
+    G --> A[AI text or image response]
+    M --> P[Uncalibrated candidate response]
+    K --> H[Historical unverified candidates]
+    A --> F
+    P --> F
+    H --> F
 ```
 
-The architecture is designed to support both text-only and image-assisted queries. The integrated workflow will be evaluated against individual input approaches to investigate whether combining textual and visual context improves retrieval relevance.
+## 6. Technology Stack
 
-## 6. Core Components
-
-### A. Multilingual Query Processing
-
-The proposed NLP component will process agricultural questions through:
-
-- Language identification.
-- Text normalisation.
-- Intent classification.
-- Agricultural entity extraction.
-- Crop, disease, and symptom identification.
-
-The initial research scope focuses on English and Hindi, with an additional Indian language considered according to implementation feasibility.
-
-### B. Plant Disease Image Classification
-
-AGROVANTA includes a deep learning-based image classification component using MobileNetV2.
-
-The model analyses uploaded plant images and predicts the corresponding class from its trained categories.
-
-**Current model:** Fine-tuned MobileNetV2  
-**Input dimensions:** 160 × 160 × 3  
-**Output classes:** 38  
-**Dataset:** PlantVillage
-
-**Held-out PlantVillage test results:**
-
-| Evaluation Metric | Result |
-|---|---:|
-| Accuracy | 97.37% |
-| Macro Precision | 96.09% |
-| Macro Recall | 97.12% |
-| Macro F1-score | 96.52% |
-| Weighted F1-score | 97.38% |
-
-These results represent evaluation on a held-out PlantVillage dataset split. They should not be interpreted as equivalent to real-world field performance or expert-confirmed disease diagnosis.
-
-### C. Text–Image Context Integration
-
-The proposed integration layer will combine information extracted from a farmer's textual description with visual predictions from the image classification model.
-
-For example, a farmer may upload an image of a tomato leaf and describe the visible symptoms. The system can use both the textual symptoms and predicted image category to identify more relevant agricultural information.
-
-### D. Agricultural Knowledge Retrieval
-
-The system is intended to use a curated knowledge base containing agricultural information from reliable sources, including:
-
-- Indian Council of Agricultural Research (ICAR).
-- Krishi Vigyan Kendras (KVKs).
-- Agricultural universities.
-- Government agricultural publications.
-- Relevant research literature.
-
-Retrieved information will be used to support responses with relevant source references.
-
-### E. Response Generation and Uncertainty Handling
-
-The response layer is designed to:
-
-- Provide understandable agricultural guidance.
-- Support the selected language.
-- Use retrieved agricultural information as supporting context.
-- Request additional information when the query is unclear.
-- Handle uncertain image predictions carefully.
-- Avoid presenting model predictions as confirmed diagnoses.
-
-## 7. Datasets
-
-| Dataset | Purpose |
+| Area | Technology |
 |---|---|
-| PlantVillage | Primary dataset for plant disease image classification |
-| PlantDoc | Additional dataset for studying performance on more field-like plant images |
-| Agricultural QA resources | Research and development of multilingual agricultural question answering |
-| Curated agricultural documents | Knowledge retrieval and source-grounded responses |
+| Frontend | React, Vite, React Router |
+| UI | CSS, Lucide, Framer Motion, Leaflet |
+| Backend | Python, FastAPI, Pydantic |
+| Server | Uvicorn |
+| NLP | Unicode-script detection and lexical/regex heuristics |
+| AI provider | Google GenAI SDK for Gemini |
+| Image model | TensorFlow/Keras MobileNetV2 |
+| Image processing | Pillow, TensorFlow image operations, OpenCV/Pandas-related tooling |
+| Retrieval | SQLite FTS5 with BM25 |
+| Tests | pytest |
+| License | MIT |
 
-**PlantVillage:** The commonly reported dataset contains approximately 54,306 images across 38 categories, including healthy and diseased plant classes. The current local processed manifest contains 54,305 images across 38 classes.
+The verified environment is Python 3.14.2, TensorFlow 2.22.0, NumPy 2.3.5, Node.js 24.15.0, npm 12.0.2, and pytest 9.2.0.
 
-**PlantDoc:** Considered for additional evaluation under more varied image conditions.
-
-Dataset availability, licensing, class consistency, and suitability for evaluation will be considered before integration.
-
-## 8. Model Development and Evaluation
-
-The current image classification workflow includes:
-
-- Dataset inspection and class distribution analysis.
-- Image preprocessing and validation.
-- Stratified training, validation, and test splitting.
-- Transfer learning using MobileNetV2.
-- Fine-tuning for plant disease classification.
-- Held-out test evaluation.
-- Confusion matrix and class-wise metric analysis.
-- Grad-CAM-based qualitative model inspection.
-
-### Evaluation Strategy
-
-The proposed complete system will be evaluated across multiple dimensions.
-
-| Component | Evaluation Measures |
-|---|---|
-| Language identification | Accuracy |
-| Intent classification | Macro-F1 |
-| Entity extraction | Precision, Recall, F1 |
-| Image classification | Accuracy, Precision, Recall, F1 |
-| Knowledge retrieval | Relevance and source consistency |
-| Integrated system | Response relevance and language consistency |
-| Uncertainty handling | Behaviour on unclear or low-confidence inputs |
-
-A comparison of text-only, image-only, and combined-input approaches is planned to investigate the contribution of multimodal context.
-
-## 9. Technology Stack
-
-| Category | Technologies |
-|---|---|
-| Programming Language | Python |
-| Deep Learning | TensorFlow, Keras |
-| Image Classification | MobileNetV2 |
-| Data Processing | NumPy, Pandas |
-| Machine Learning | Scikit-learn |
-| Image Processing | Pillow, OpenCV |
-| Backend | FastAPI |
-| API Server | Uvicorn |
-| Frontend | Planned web interface |
-| Version Control | Git, GitHub |
-
-The technology stack may evolve as the research prototype develops.
-
-## 10. Repository Structure
+## 7. Repository Structure
 
 ```text
 AGROVANTA/
-│
 ├── backend/
-│   └── API and application logic
-│
-├── datasets/
-│   └── Dataset preparation and metadata
-│
+│   ├── main.py
+│   └── ai/
+│       ├── agent.py
+│       ├── client.py
+│       ├── prompts.py
+│       ├── safety.py
+│       └── schemas.py
 ├── docs/
-│   └── Project documentation
-│
+│   ├── AGROVANTA_Project_Memo.docx
+│   ├── backend-production-hardening.md
+│   └── kcc-training-pilot.md
 ├── experiments/
-│   └── Model experiments
-│
+│   ├── evaluation/
+│   ├── evaluation_finetuned/
+│   └── gradcam/
 ├── frontend/
-│   └── Web interface
-│
+│   ├── public/
+│   ├── src/
+│   ├── .env.example
+│   ├── package.json
+│   └── vite.config.js
 ├── knowledge_base/
-│   └── Agricultural reference material
-│
+│   └── kcc/
 ├── ml/
-│   └── Machine learning components
-│
+│   ├── image_classifier/
+│   └── multilingual_nlp/
 ├── models/
-│   └── Trained model artifacts
-│
-├── notebooks/
-│   └── Research and experimentation notebooks
-│
 ├── research/
-│   └── Research proposal and evaluation reports
-│
+│   └── experiments/
+├── research_evaluation/
+├── research_paper/
 ├── tests/
-│   └── Automated tests
-│
+├── LICENSE
 ├── requirements.txt
-├── .gitignore
 └── README.md
 ```
 
-The directory structure represents the current project organisation. Individual components are being implemented progressively.
+The clean workspace does not contain a tracked `datasets/` or `notebooks/` directory. Do not assume those locations are available as source data.
 
-## 11. Research References
+## 8. Installation and Setup
 
-The following publications provide the research foundation for relevant components of AGROVANTA:
+Run all commands from a Windows CMD shell.
 
-1. S. P. Mohanty, D. P. Hughes, and M. Salathe, “Using deep learning for image-based plant disease detection,” *Frontiers in Plant Science*, vol. 7, Art. no. 1419, 2016. DOI: [10.3389/fpls.2016.01419](https://doi.org/10.3389/fpls.2016.01419).
+### 8.1 Clone
 
-2. D. Singh, N. Jain, P. Jain, P. Kayal, S. Kumawat, and N. Batra, “PlantDoc: A dataset for visual plant disease detection,” in *Proceedings of the 7th ACM IKDD CoDS and 25th COMAD*, 2020, pp. 249–253. DOI: [10.1145/3371158.3371196](https://doi.org/10.1145/3371158.3371196).
+```bat
+git clone https://github.com/Dipan2208/AGROVANTA.git
+cd AGROVANTA
+```
 
-3. A. Kaur et al., “Leveraging synthetic data for question answering with multilingual LLMs in the agricultural domain,” arXiv:2507.16974, 2025.
+### 8.2 Create and Activate a Virtual Environment
 
-4. J. Gala et al., “IndicTrans2: Towards high-quality and accessible machine translation models for all 22 scheduled Indian languages,” *Transactions on Machine Learning Research*, 2023.
+```bat
+py -3.14 -m venv .venv
+.venv\Scripts\activate.bat
+python -m pip install --upgrade pip
+```
 
-5. J. Karthick, M. Bhargav Reddy, L. C. Karthick, and A. Eswari, “Farm Sage: Multilingual agricultural Q&A assistant and plant leaf disease detection,” in *Proceedings of the IEEE 10th International Conference on Smart Structures and Systems (ICSSS)*, 2025. DOI: [10.1109/ICSSS66939.2025.11346384](https://doi.org/10.1109/ICSSS66939.2025.11346384).
+### 8.3 Install Python Dependencies
 
-These works provide background for plant disease classification, agricultural datasets, multilingual question answering, and Indian-language processing. They are supporting literature references and are not presented as the sole base paper for the project.
+```bat
+python -m pip install -r requirements.txt
+```
 
-## 12. Development Roadmap
+The root requirements pin TensorFlow 2.22.0 and NumPy 2.3.5.
 
-| Phase | Work |
+### 8.4 Configure Environment Variables
+
+Create a root `.env` file. Do not commit it.
+
+Required for Gemini-backed chat, translation, and Crop Doctor:
+
+```text
+GEMINI_API_KEY=...
+GEMINI_MODEL=...
+GEMINI_FALLBACK_MODELS=...
+```
+
+- `GEMINI_API_KEY` is the provider credential.
+- `GEMINI_MODEL` is the primary Gemini model name.
+- `GEMINI_FALLBACK_MODELS` is an optional comma-separated fallback list.
+- There is no hardcoded timeout, temperature, or fallback model in the repository's documentation; the client defaults are 45 seconds, temperature 0.45, and 1,800 max output tokens for general client calls. Chat explicitly requests 2,048 tokens, and Crop Doctor requests 2,200.
+
+Optional KCC configuration:
+
+```text
+AGROVANTA_KCC_NONCOMMERCIAL_ONLY=true
+AGROVANTA_KCC_DATABASE=C:\absolute\path\to\kcc.sqlite3
+```
+
+- KCC retrieval is disabled unless `AGROVANTA_KCC_NONCOMMERCIAL_ONLY=true`.
+- `AGROVANTA_KCC_DATABASE` overrides the default `knowledge_base/kcc/data/kcc.sqlite3` path.
+- The repository does not include the generated KCC SQLite database.
+
+Frontend configuration:
+
+```bat
+cd frontend
+copy .env.example .env
+```
+
+Only `VITE_API_BASE_URL` is required or used for the API client:
+
+```text
+VITE_API_BASE_URL=http://127.0.0.1:8001
+```
+
+### 8.5 Install Frontend Dependencies
+
+```bat
+cd frontend
+npm ci
+```
+
+### 8.6 Start the Backend
+
+From the repository root, with the virtual environment activated:
+
+```bat
+uvicorn backend.main:app --host 127.0.0.1 --port 8001 --reload
+```
+
+`backend/main.py` owns the FastAPI `app`; `uvicorn backend.main:app` is the correct import path. The application itself does not configure a host or port. Port 8001 is the frontend-compatible default because it matches `frontend/.env.example` and `frontend/src/services/api.js`.
+
+Without the explicit `--port 8001`, plain Uvicorn defaults to port 8000, while the frontend will still default to port 8001.
+
+### 8.7 Start the Frontend
+
+In a second CMD window:
+
+```bat
+cd C:\25BCE7324\AGROVANTA
+cd frontend
+npm run dev
+```
+
+Vite uses its default development port, normally `http://localhost:5173`. Vite was not configured with a proxy, so browser requests use `VITE_API_BASE_URL` or the hardcoded fallback `http://127.0.0.1:8001`.
+
+### 8.8 Access the Interface
+
+- Frontend: `http://localhost:5173`
+- Swagger UI: `http://127.0.0.1:8001/docs`
+- ReDoc: `http://127.0.0.1:8001/redoc`
+- OpenAPI JSON: `http://127.0.0.1:8001/openapi.json`
+
+## 9. API Overview
+
+No API routes require authentication. The backend enforces CORS only for local origins on ports 3000 and 5173. All requests use HTTP GET or POST. `Content-Type` is the only allowed CORS request-header configuration.
+
+| Method | Full path | Purpose | Request | Response | Important errors |
+|---|---|---|---|---|---|
+| GET | `/` | Application welcome | None | `{name, version, message, docs_url}` | 500 unexpected |
+| GET | `/health` | Process and model readiness | None | `{api_status, model_ready, available_classes}` | 503 model unavailable |
+| POST | `/api/v1/predict` | Plant image candidate prediction | Multipart `image` JPEG/PNG/BMP, max 10 MiB | Predicted class is always abstained/null; top 3 labels/scores, quality warnings, OOD/entropy metadata | 400 empty/corrupt; 413 oversized; 415 unsupported; 500 model failure; 503 runtime/model unavailable |
+| GET | `/api/v1/inference/stats` | Saved fine-tuned held-out metrics | None | `{model_name, dataset, split, metrics, limitations}` | 503 unavailable statistics |
+| POST | `/api/v1/ask` | Lexical historical KCC candidates | JSON `AskRequest` | `{abstained, abstention_reason, candidates, retrieval_method, notice}` | 503 retriever unavailable |
+| GET | `/api/v1/chat/status` | Gemini chat configuration status | None | `{assistant_configured}` | 500 unexpected |
+| POST | `/api/v1/crop-doctor/analyze` | Gemini image/text Crop Doctor response | Multipart `image` optional; form fields `question`, `answer_language`, `candidate_labels`, `field_context` | `{answer, answer_language, historical, verified, diagnosis_confirmed, machine_generated}` | 413 oversized; 415 unsupported; 503 service unavailable |
+| POST | `/api/v1/translate` | Machine-translate a draft | JSON `{text, source_language?, target_language}` | `{translated_text, target_language, machine_translated}` | 503 translation unavailable |
+| POST | `/api/v1/chat` | Non-streaming Gemini-assisted chat | JSON `AskRequest` | `FarmerAIResponse` | 503 service unavailable; 500 chat failure |
+| POST | `/api/v1/chat/stream` | Streaming Gemini-assisted chat | JSON `AskRequest` | `text/event-stream` events: `token`, `complete`, or `error` | 503 service unavailable |
+
+`AskRequest` fields are `question`, optional `original_question`, `answer_language`/`language`, `query_language`, `crop`, `state`, `district`, `season`, `category`, `query_type`, and `conversation_history` (maximum 12 messages). `question` is 1–800 characters and cannot be only whitespace.
+
+Error bodies use:
+
+```json
+{
+  "detail": {
+    "code": "error_code",
+    "message": "Human-readable description"
+  }
+}
+```
+
+Unexpected exceptions are handled by a single 500 JSON response with `internal_server_error`.
+
+## 10. Crop Doctor
+
+The independent image classifier is implemented in `ml/image_classifier/inference.py`.
+
+### Verified Model Configuration
+
+| Property | Verified value |
 |---|---|
-| Phase 1 | Research foundation, literature review, and problem formulation |
-| Phase 2 | Dataset preparation and image classification |
-| Phase 3 | Multilingual NLP and query processing |
-| Phase 4 | Agricultural knowledge base and retrieval |
-| Phase 5 | Text–image context integration |
-| Phase 6 | FastAPI backend and web interface |
-| Phase 7 | System evaluation, testing, and documentation |
+| Artifact | `models/plant_disease_mobilenetv2_finetuned.keras` |
+| Architecture | Fine-tuned MobileNetV2 Keras model |
+| Input | `(None, 160, 160, 3)` |
+| Output | `(None, 38)` |
+| Class mapping | `models/class_names.json` |
+| Formats | JPEG, PNG, BMP |
+| Maximum upload | 10 MiB |
+| Maximum decoded pixels | 12,000,000 |
+| Minimum dimensions | 48 px in each dimension |
+| Maximum aspect ratio | 4:1 |
+| Returned candidates | Top 3 |
 
-### Planned Enhancements
+The pipeline decodes to RGB, resizes bilinearly to 160 × 160, and feeds TensorFlow float tensors to the model. It does not divide pixel values by 255 or apply any additional image normalization; the model artifact must contain any required preprocessing inside its graph.
 
-- Retrieval-Augmented Generation (RAG) with source references.
-- Improved multilingual NLP.
-- Additional Indian language support.
-- Grad-CAM visual explanations.
-- Voice-based interaction.
-- Weather-aware agricultural context.
-- More extensive field-image evaluation.
-- Performance, security, and reliability improvements.
+The 38 labels come from the checked-in sorted class-name list. The fine-tuned held-out metric artifact reports 38 classes and 8,146 test images.
 
-These are planned enhancements and should not be considered implemented features until their development and testing are complete.
+### Prediction Safety
 
-## 13. Current Development Status
+The response contract:
 
-**Completed / available**
+- reports `uncalibrated_softmax`,
+- returns top-k candidates,
+- sets `predicted_class` to `null`,
+- sets `abstained` to `true`,
+- and uses `threshold_not_validated` as the abstention reason.
 
-- Research proposal and initial system architecture.
-- PlantVillage dataset preparation.
-- Stratified dataset splitting.
-- MobileNetV2 transfer learning and fine-tuning.
-- Held-out image classification evaluation.
-- Grad-CAM qualitative analysis.
-- Model inference component and integration tests.
-- Initial GitHub repository setup.
+It additionally flags low resolution, extreme aspect ratio, low light, overexposure, and blurry/low-detail images. It suspects OOD input when entropy is at least 2.4, maximum score is below 0.45, or the blurriness warning is present.
 
-**Under development / planned**
+The Crop Doctor endpoint combines optional image bytes, candidate labels, field context, and a Gemini prompt. It is a multimodal response assistant, not a verified diagnosis. It explicitly directs users to local KVK or agricultural expertise and rejects invented treatment doses.
 
-- Multilingual NLP pipeline.
-- Agricultural knowledge retrieval.
-- Text–image context integration.
-- Complete farmer-facing web interface.
-- Integrated system evaluation.
-- Additional language and field-image testing.
+## 11. Dataset and Evaluation Status
 
-## 14. Limitations and Responsible Use
+### PlantVillage
 
-AGROVANTA is an experimental academic research prototype.
+The repository contains fine-tuned and baseline Keras artifacts and saved held-out test metrics:
 
-- Image classification results depend on the quality and distribution of training data.
-- High performance on PlantVillage does not establish equivalent accuracy in real agricultural environments.
-- Model predictions are not expert-confirmed diagnoses.
-- Agricultural recommendations require reliable and relevant supporting information.
-- Language support will be limited to languages that have been implemented and evaluated.
-- The system is not a substitute for agricultural experts, KVK specialists, or official agricultural advisories.
+| Metric | Fine-tuned artifact | Baseline artifact |
+|---|---:|---:|
+| Test images | 8,146 | 8,146 |
+| Classes | 38 | 38 |
+| Accuracy | 97.37% | 94.68% |
+| Macro precision | 96.09% | 92.37% |
+| Macro recall | 97.12% | 94.77% |
+| Macro F1 | 96.52% | 93.22% |
+| Weighted F1 | 97.38% | 94.76% |
 
-## 15. Project Information
+These are repository-reported historical metrics in `experiments/evaluation_finetuned/test_metrics.json` and `experiments/evaluation/test_metrics.json`. They have not been independently reproduced as part of README verification. They do not establish calibrated probabilities, field robustness, or reliable diagnosis.
 
-**Project:** AGROVANTA  
-**Title:** Farmer Advisory Chatbot Using Multilingual NLP  
-**Internship Programme:** IIIT Allahabad – DeLTA 2026  
-**Domain:** Artificial Intelligence, Machine Learning, Deep Learning, Natural Language Processing, and Agricultural Technology  
-**Developer:** Dipanjana Ghosh  
-**Institution:** VIT-AP University, Department of Computer Science and Engineering  
-**Repository:** [Dipan2208/AGROVANTA](https://github.com/Dipan2208/AGROVANTA)
+The clean repository snapshot does not contain a tracked `datasets/processed/plantvillage_manifest.csv`, despite an earlier research audit referring to one. Therefore, a 54,305/54,304 local manifest row count is not claimed in this README. PlantVillage remains the labeled dataset identified in evaluation artifacts and model documentation.
 
----
+### PlantDoc and Other Data
 
+<<<<<<< HEAD
 *AGROVANTA aims to explore how multilingual language understanding, plant image analysis, and reliable agricultural knowledge retrieval can work together to make digital agricultural assistance more accessible and context-aware.*
+=======
+The repository contains no verified PlantDoc training manifest or integrated PlantDoc inference workflow. References to PlantDoc in research documents are background or future-evaluation material, not evidence of a completed model dataset integration.
+
+## 12. KCC Knowledge Retrieval
+
+The KCC implementation is a lexical SQLite/FTS5 pilot, not RAG and not semantic/vector search.
+
+The checked-in metadata records a bounded 10,000-record, training-only systematic byte-stratified sample of JudicialMind KCC-Pairs, revision `88ab0a9d6d2bafc1e19fddbbaecd1f06286ce440`. The pilot was retrieved on 2026-10-17; 7,273 of the 10,000 sample records were conservatively flagged for safety review.
+
+Verified pilot facts:
+
+- 10,000 records inserted.
+- KCC-Pairs is CC BY-NC-SA 4.0 and non-commercial.
+- Original source attribution is the Department of Agriculture and Farmers Welfare Kisan Call Centre.
+- All sample rows are marked historical and unverified.
+- The implementation uses Unicode tokenization and FTS5/BM25, followed by token-overlap and crop/topic filtering.
+- Returned answers preserve source metadata and are labeled historical.
+- Safety-category matching may withhold answers but is intentionally incomplete.
+- No independent Recall@K or MRR evaluation was completed.
+- No current, verified ICAR/KVK advice set is integrated.
+
+The generated SQLite database is absent from the clean repository and must be created by an authorized, explicitly gated ingestion process. See [KCC documentation](knowledge_base/kcc/README.md) and [KCC pilot report](docs/kcc-training-pilot.md).
+
+## 13. Text and Conversation Behavior
+
+The chat agent:
+
+- detects the requested and detected language,
+- resolves a crop or season from current and prior text,
+- uses regex/heuristic intent and topic classification,
+- uses conversation history to resolve follow-ups,
+- searches the optional KCC retriever,
+- sends established agricultural context and up to 2,048 output tokens to Gemini,
+- abstains from chemical dosage, concentration, and mixing instructions,
+- and preserves historical references only when the candidate is unflagged.
+
+The implementation includes handling for authentication, quota, timeout, overload, empty output, output-token limits, provider safety blocks, and content filtering.
+
+This is a prompt-and-heuristic orchestration system. It does not provide a proven agricultural answer-quality benchmark or live Gemini verification.
+
+## 14. Research and Evaluation
+
+The exact research title is **Farmer Advisory Chatbot Using Multilingual NLP**.
+
+Primary documentation:
+
+- [Research paper Markdown](research_paper/AGROVANTA_Research_Paper.md)
+- [Experimental evaluation protocol](research_paper/experimental_evaluation_protocol.md)
+- [Technical evidence audit](research_paper/technical_evidence_audit.md)
+- [Research gap and novelty analysis](research_paper/research_gap_and_novelty_analysis.md)
+
+## 15. Testing
+
+Run the Python suite:
+
+```bat
+.venv\Scripts\python.exe -m pytest
+```
+
+Current clean-workspace verification:
+
+- `93` tests passed.
+- `0` failures.
+- Runtime: `24.15` seconds.
+
+Frontend:
+
+- `npm ci` was previously verified successful.
+- `npm.cmd run build` succeeded.
+- Vite completed with a bundle-size warning for chunks larger than 500 kB: `FieldOrbitScene`/the main JS bundle and split chunk behavior. This is a warning, not a build failure.
+
+No live Gemini API request or live browser session is claimed by these test results.
+
+## 16. Limitations
+
+- Image performance is based on offline PlantVillage-style held-out evidence.
+- Softmax scores are uncalibrated and may be overconfident.
+- There is no validated diagnosis threshold or field OOD calibration.
+- KCC results are historical and unverified.
+- The 10,000-record pilot is a diagnostic sample, not a full-dataset analysis.
+- Retrieval is lexical and not semantically cross-lingual.
+- The current language detector is heuristic, not a trained detector.
+- Six-language support is a configuration/UI capability; independent multilingual answer quality is not established.
+- Live Gemini availability is not guaranteed.
+- No verified, current ICAR/KVK crop recommendation database is integrated.
+- No voice, offline, or real-time weather service is implemented.
+
+## 17. Future Scope
+
+- Add independently reviewed current agricultural advisory sources.
+- Reproduce the held-out image split and report calibration and field robustness.
+- Add external PlantDoc or real-world field-image evaluation.
+- Improve multilingual routing with a representative labeled dataset.
+- Explore retrieval benchmarks with permitted dev/test data.
+- Add human-reviewed multilingual answer quality and safety metrics.
+- Implement model explainability in the user-facing workflow.
+- Add weather and soil-context services only with source provenance.
+- Expand voice input and accessibility support.
+- Add authentication and role-based API access if deployed beyond local use.
+
+## 18. Security and Responsible Use
+
+- Never commit API keys or `.env` values.
+- Keep Gemini credentials in environment variables.
+- Preserve the CC BY-NC-SA 4.0 restriction on KCC-Pairs use.
+- Do not present historical records as current agricultural advice.
+- Do not use model scores as a confirmed diagnosis.
+- Do not expose pesticide dosage or chemical mixing instructions.
+- Consult a qualified agricultural professional, local KVK, or official agricultural authority for field decisions.
+- Use HTTPS and authentication before deploying the API to an internet-facing environment.
+
+## 19. License and Acknowledgements
+
+AGROVANTA source code is licensed under the [MIT License](LICENSE).
+
+The project acknowledges:
+
+- Kisan Call Centre and the Department of Agriculture and Farmers Welfare for the original KCC source,
+- JudicialMind for the KCC-Pairs dataset compilation,
+- the PlantVillage dataset and project contributors,
+- TensorFlow, Keras, FastAPI, React, Vite, and Google GenAI SDK communities,
+- and Krishi Vigyan Kendras and agricultural experts as appropriate sources for future verified guidance.
+>>>>>>> 2fc5fe1 (docs: finalize AGROVANTA README and dependencies)

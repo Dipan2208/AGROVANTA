@@ -1,7 +1,9 @@
-# AGROVANTA
-### Farmer Advisory Chatbot Using Multilingual NLP
+<h1 align="center">AGROVANTA</h1>
+<h3 align="center">Farmer Advisory Chatbot Using Multilingual NLP</h3>
 
-**An AI-powered agricultural assistance system integrating multilingual natural language processing, plant disease image classification, and knowledge-based agricultural advisory.**
+<p align="center">
+  <strong>An AI-powered agricultural assistance system integrating multilingual natural language processing, plant disease image classification, and knowledge-based agricultural advisory.</strong>
+</p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Project-Research%20%26%20Development-315C3B" />

@@ -1,16 +1,16 @@
 <h1 align="center">AGROVANTA</h1>
 
-<h3 align="center">Farmer Advisory Chatbot Using Multilingual NLP</h3>
+<h3 align="center">Multilingual AI-Powered Agricultural Advisory Platform</h3>
 
 <p align="center">
-  <strong>An AI-powered agricultural assistance platform combining multilingual natural language processing, plant disease image analysis, and agricultural knowledge retrieval.</strong>
+  <strong>An AI-assisted agricultural platform bringing together multilingual farming conversations, preliminary plant-health screening, and interactive geospatial crop advisory.</strong>
 </p>
 
 <p align="center">
   <a href="https://github.com/Dipan2208/AGROVANTA">
     <img src="https://img.shields.io/badge/Project-AGROVANTA-2E8B57?style=for-the-badge" alt="AGROVANTA">
   </a>
-  <img src="https://img.shields.io/badge/Python-3.14-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python">
+  <img src="https://img.shields.io/badge/Python-Backend-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python">
   <img src="https://img.shields.io/badge/FastAPI-Backend-009688?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI">
   <img src="https://img.shields.io/badge/React-Frontend-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React">
   <img src="https://img.shields.io/badge/TensorFlow-ML-FF6F00?style=for-the-badge&logo=tensorflow&logoColor=white" alt="TensorFlow">
@@ -18,22 +18,36 @@
 </p>
 
 <p align="center">
-  <a href="#-about-the-project">About</a> •
-  <a href="#-features">Features</a> •
-  <a href="#-architecture">Architecture</a> •
-  <a href="#-installation">Installation</a> •
-  <a href="#-research-and-evaluation">Research</a>
+  <a href="#about-the-project">About</a> &middot;
+  <a href="#features-and-functional-modules">Modules</a> &middot;
+  <a href="#system-architecture">Architecture</a> &middot;
+  <a href="#installation">Installation</a> &middot;
+  <a href="#research-and-evaluation">Research</a>
 </p>
 
 ---
 
+<a id="about-the-project"></a>
 <h2 align="center"> About the Project</h2>
 
 **AGROVANTA** is a research-oriented AI-assisted agricultural advisory platform developed to explore how multilingual natural language processing, image classification, and knowledge-based retrieval can be combined to make digital agricultural assistance more accessible.
 
 Farmers may face difficulties accessing understandable agricultural information, interpreting visible crop symptoms, and navigating information that is distributed across different sources. AGROVANTA explores a unified interface through which users can interact with an agricultural assistant, upload plant photographs, and access historical agricultural information.
 
-The application integrates a React-based frontend with a FastAPI backend and several independent AI-assisted components.
+The application integrates a React-based frontend with a FastAPI backend and several independent AI-assisted components. AGROVANTA Atlas and the current Knowledge Centre resource list are frontend-only features backed by bundled data.
+
+### Product Navigation and Core Modules
+
+The homepage presents the platform through the following product names. These names describe user-facing destinations; the technical components underneath them are documented separately.
+
+| Homepage name | Purpose |
+|---|---|
+| **Ask AGROVANTA** | Multilingual conversational agricultural assistance and follow-up questions |
+| **Crop Doctor** | Plant-health assistance using uploaded photographs, Gemini-assisted image-and-text responses, and separate MobileNetV2 candidate classification |
+| **AGROVANTA Atlas** | Interactive, India-wide geospatial crop advisory for exploring regional soil profiles, climate conditions, crop suitability, and cultivation stages |
+| **Knowledge Centre** | Source-attributed agricultural resources. The separate KCC retrieval API is an optional historical-data pilot and is not currently wired into this page |
+
+The plant-disease classifier is a technical component used within the Crop Doctor experience, not a separate top-level homepage module.
 
 ### Project at a Glance
 
@@ -105,9 +119,10 @@ The components remain independently implemented so their capabilities and limita
 
 ---
 
+<a id="features-and-functional-modules"></a>
 <h2 align="center"> Features and Functional Modules</h2>
 
-## 1. Multilingual Agricultural Assistant
+## 1. Ask AGROVANTA — Multilingual Agricultural Assistant
 
 The conversational assistant allows users to ask agricultural questions through a natural-language interface.
 
@@ -143,7 +158,7 @@ It combines image-and-text assistance through Gemini with an independent plant-i
 
 The Gemini Crop Doctor response and the independent MobileNetV2 prediction are separate processing paths. Their outputs should not be interpreted as a clinically or agriculturally validated multimodal diagnosis.
 
-## 3. Plant Disease Image Classification
+### Plant Disease Image Classification (Crop Doctor Component)
 
 The independent classification component uses a fine-tuned MobileNetV2 model.
 
@@ -157,11 +172,67 @@ The independent classification component uses a fine-tuned MobileNetV2 model.
 - OOD suspicion indicators.
 - Explicit abstention when a validated prediction threshold is unavailable.
 
-## 4. KCC Knowledge Centre
+## 4. AGROVANTA Atlas
 
-The Knowledge Centre provides an optional historical question-answer retrieval pilot.
+AGROVANTA Atlas is the platform's interactive, Leaflet.js-based geospatial crop-advisory module. While Ask AGROVANTA supports conversational questions and Crop Doctor provides preliminary leaf-health screening, Atlas supports proactive, location-aware agricultural planning.
 
-### Features
+### Geographic Scope and Map Layers
+
+The Atlas uses local India state-boundary GeoJSON and a bundled regional crop reference dataset for states and union territories. Its interface presents the available local entries through these fields:
+
+- Regional soil profiles.
+- Crop-specific temperature and rainfall ranges.
+- Crop suitability and season labels.
+
+The page also shows soil descriptions, humidity and pH ranges, crop varieties, and a six-stage roadmap. These values are static reference content, not live weather or soil measurements.
+
+Users can select a region to explore the cultivation guidance associated with that location.
+
+### Six-Stage Cultivation Roadmap
+
+The regional advisory is organized into six cultivation stages:
+
+1. **Land preparation** — guidance associated with preparing land before cultivation.
+2. **Sowing and planting** — information for the crop establishment stage.
+3. **Irrigation and water management** — guidance for managing water during cultivation.
+4. **Nutrient and fertilizer management** — information related to crop nutrition.
+5. **Pest and disease management** — guidance for monitoring and managing crop-health risks.
+6. **Harvesting and post-harvest handling** — information for harvest and subsequent handling.
+
+### Multilingual and Localized Experience
+
+Atlas content and interface localization support the platform's six language options:
+
+- English (`en`)
+- Hindi (`hi`)
+- Bengali (`bn`)
+- Telugu (`te`)
+- Tamil (`ta`)
+- Punjabi (`pa`)
+
+Changing the language is designed to retain the selected region and current map view, so users can switch language without having to restart their regional exploration.
+
+### Atlas Role in the Platform
+
+| Module | Primary interaction |
+|---|---|
+| Ask AGROVANTA | Ask agricultural questions and continue a conversation |
+| Crop Doctor | Upload a plant photograph for preliminary health screening |
+| AGROVANTA Atlas | Explore regional agricultural context and a six-stage cultivation roadmap |
+| Knowledge Centre | Access agricultural knowledge resources and historical retrieval where enabled |
+
+Atlas is documented here as a user-facing module. The six-stage roadmap and regional layers describe the advisory organization; they should not be interpreted as a claim that every recommendation is live, sensor-driven, or independently validated for every field.
+
+## 5. Knowledge Centre — KCC Historical Retrieval Pilot
+
+The Knowledge Centre page currently presents source-attributed resources from a small frontend data list. Separately, the backend includes an optional local KCC-Pairs historical retrieval endpoint; this pilot is not currently connected to the Knowledge Centre page.
+
+### Knowledge Centre page
+
+- Search and topic filters for the listed resources.
+- Source organisation, source link, and available date metadata.
+
+### Optional KCC retrieval API
 
 - Local SQLite database.
 - FTS5 full-text search.
@@ -173,16 +244,9 @@ The Knowledge Centre provides an optional historical question-answer retrieval p
 
 This component is a lexical retrieval system, not a semantic vector database or a complete production RAG system.
 
-## 5. Web Application
+## 6. Web Application
 
-The frontend provides dedicated pages for the main user workflows:
-
-- Home
-- Plant Health
-- Ask AGROVANTA
-- Crop Advisory
-- Knowledge Centre
-- About
+The header navigation links to Home, Crop Doctor, Ask AGROVANTA, AGROVANTA Atlas, Knowledge Centre, and About. Their route components are `Home`, `PlantHealth`, `AskAgrovanta`, `CropAdvisory`, `KnowledgeCentre`, and `About` respectively.
 
 It uses React, Vite, routing, and reusable interface components.
 
@@ -221,73 +285,42 @@ The presence of six language codes in the interface does not establish equivalen
 
 ---
 
+<a id="system-architecture"></a>
 <h2 align="center"> System Architecture</h2>
 
-AGROVANTA follows a modular frontend-backend architecture. The backend coordinates conversational AI, image inference, and historical knowledge retrieval.
+AGROVANTA combines a React frontend with a FastAPI backend. Chat, translation, Crop Doctor requests, image inference, and optional KCC retrieval use backend endpoints. AGROVANTA Atlas reads bundled frontend reference data and local GeoJSON directly; it does not call a backend route. The Knowledge Centre page currently uses a small frontend resource list, separate from the optional KCC retrieval endpoint.
 
 ### High-Level Architecture
 
 ```mermaid
-flowchart TB
-    USER["Farmer / User"]
+flowchart LR
+    USER["User"] --> WEB["React + Vite frontend"]
 
-    subgraph FRONTEND["Presentation Layer"]
-        WEB["React + Vite Web Application"]
-        LANG["Language Selection"]
-        PAGES["Home | Plant Health | Chat | Knowledge Centre"]
-        WEB --> LANG
-        WEB --> PAGES
+    subgraph FRONTEND["Frontend routes and modules"]
+        WEB --> ASK["Ask AGROVANTA"]
+        WEB --> DOCTOR["Crop Doctor"]
+        WEB --> ATLAS["AGROVANTA Atlas"]
+        WEB --> CENTRE["Knowledge Centre"]
+        ATLAS --> MAP["React Leaflet + local GeoJSON"]
+        ATLAS --> DATA["Bundled regional crop reference data"]
+        CENTRE --> RESOURCES["Source-attributed resource list"]
     end
 
-    subgraph BACKEND["FastAPI Application Layer"]
-        API["REST API"]
-        NLP["Language Detection and Intent Heuristics"]
-        CHAT["Conversation Orchestration"]
-        CROP["Crop Doctor Service"]
-        INF["Image Inference Service"]
-        RET["KCC Retrieval Service"]
-        SAFE["Safety and Response Handling"]
-    end
-
-    subgraph AI["External AI Service"]
-        GEMINI["Google Gemini API"]
-    end
-
-    subgraph ML["Machine Learning"]
-        MOB["Fine-tuned MobileNetV2"]
-        CLASSES["38 Candidate Classes"]
-    end
-
-    subgraph KNOWLEDGE["Knowledge Retrieval"]
-        SQLITE["SQLite Database"]
-        FTS["FTS5 / BM25"]
-        KCC["Historical KCC Records"]
-    end
-
-    USER --> WEB
-    WEB --> API
-
-    API --> NLP
-    NLP --> CHAT
-    CHAT --> GEMINI
-    GEMINI --> SAFE
-
-    API --> CROP
+    ASK --> API["FastAPI backend"]
+    DOCTOR --> API
+    API --> CHAT["Chat orchestration, language and intent heuristics"]
+    CHAT --> GEMINI["Google Gemini API"]
+    API --> TRANSLATE["Translation service"]
+    TRANSLATE --> GEMINI
+    API --> CROP["Crop Doctor Gemini workflow"]
     CROP --> GEMINI
+    API --> INFER["Image inference service"]
+    INFER --> MODEL["Fine-tuned MobileNetV2, 38 classes"]
+    API --> KCC["Optional KCC-Pairs retrieval service"]
+    KCC --> SQLITE["Local SQLite FTS5 / BM25 database"]
 
-    API --> INF
-    INF --> MOB
-    MOB --> CLASSES
-
-    API --> RET
-    RET --> FTS
-    FTS --> SQLITE
-    SQLITE --> KCC
-
-    SAFE --> API
-    CLASSES --> API
-    KCC --> API
     API --> WEB
+    GEMINI --> API
 ```
 
 ### Architectural Responsibilities
@@ -297,9 +330,11 @@ flowchart TB
 | Presentation | User interaction, language preference, image upload, and response display |
 | API | Request validation and service routing |
 | NLP | Language and intent heuristics |
-| Conversational AI | Gemini-assisted response generation |
-| Image inference | Plant-image candidate classification |
-| Knowledge retrieval | Historical KCC record search |
+| Conversational AI | Gemini-assisted response generation for Ask AGROVANTA |
+| Crop Doctor | Gemini-assisted image-and-text response plus independent plant-image candidate classification |
+| AGROVANTA Atlas | Frontend-only map, bundled regional reference data, and six-stage roadmap |
+| Knowledge Centre | Frontend resource list with source links |
+| Optional KCC retrieval | Historical lexical search through SQLite FTS5 and BM25 |
 | Safety | Uncertainty communication and conservative response handling |
 
 ### Request Processing
@@ -315,6 +350,10 @@ Image upload → file validation → RGB decoding → resizing → MobileNetV2 i
 **Historical retrieval**
 
 Agricultural question → tokenization → FTS5 search → BM25 ranking → metadata filtering → historical candidate response.
+
+**AGROVANTA Atlas**
+
+Open Atlas → explore the India map → select a state or union territory → inspect regional soil, climate, and crop-suitability layers → follow the six-stage cultivation roadmap. Language switching retains the selected region and map view.
 
 ---
 
@@ -407,6 +446,7 @@ The clean repository snapshot does not contain tracked `datasets/` or `notebooks
 
 ---
 
+<a id="installation"></a>
 <h2 align="center"> Installation</h2>
 
 The following instructions use Windows CMD.
@@ -823,14 +863,6 @@ Run from the repository root:
 .venv\Scripts\python.exe -m pytest
 ```
 
-Previously verified clean-workspace result:
-
-```text
-93 passed
-0 failures
-24.15 seconds
-```
-
 ### Frontend Installation and Build
 
 ```cmd
@@ -839,19 +871,18 @@ npm ci
 npm.cmd run build
 ```
 
-The frontend production build completed successfully in the previously verified workspace.
-
-A bundle-size warning was reported for chunks exceeding Vite's 500 kB advisory threshold. This did not prevent the build from succeeding.
-
 ### Verification Scope
 
-These results do not establish live Gemini functionality, production deployment readiness, field-level diagnosis accuracy, or statistically validated multilingual answer quality.
+No test suite or frontend build was run while preparing this README. Passing automated tests would not establish live Gemini functionality, production deployment readiness, field-level diagnosis accuracy, or statistically validated multilingual answer quality.
 
 ---
 
+<a id="research-and-evaluation"></a>
 <h2 align="center"> Research and Evaluation</h2>
 
 **Research Title:** Farmer Advisory Chatbot Using Multilingual NLP
+
+This is the title of the research work; the user-facing product is presented on the homepage as **AGROVANTA**, with Ask AGROVANTA, Crop Doctor, AGROVANTA Atlas, and Knowledge Centre as its navigation destinations.
 
 The research explores the integration of multilingual interaction, experimental plant-image classification, and agricultural knowledge retrieval within a unified farmer-facing application.
 
@@ -941,7 +972,7 @@ The project acknowledges:
 <h2 align="center"> AGROVANTA</h2>
 
 <p align="center">
-  <strong>Exploring accessible, multilingual AI-assisted agricultural support.</strong>
+  <strong>Ask smarter. Explore regions. Understand crop health. Support better-informed farming.</strong>
 </p>
 
 <p align="center">

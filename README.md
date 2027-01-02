@@ -1,4 +1,4 @@
-<h1 align="center"> AGROVANTA</h1>
+<h1 align="center">AGROVANTA</h1>
 
 <h3 align="center">Farmer Advisory Chatbot Using Multilingual NLP</h3>
 

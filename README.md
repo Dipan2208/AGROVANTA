@@ -353,9 +353,42 @@ Agricultural question → tokenization → FTS5 search → BM25 ranking → meta
 
 **AGROVANTA Atlas**
 
-Open Atlas → explore the India map → select a state or union territory → inspect regional soil, climate, and crop-suitability layers → follow the six-stage cultivation roadmap. Language switching retains the selected region and map view.
+Open Atlas, select a region and crop, then review local reference ranges, soil descriptions, varieties, and the six-stage roadmap. The map and crop information come from bundled static data.
 
----
+### User Workflow
+
+```mermaid
+flowchart TD
+    USER["User opens AGROVANTA"] --> MODULE{"Choose a module"}
+
+    MODULE --> ASK["Ask AGROVANTA"]
+    ASK --> QUESTION["Enter a question and select a reply language"]
+    QUESTION --> CHATAPI["POST /api/v1/chat/stream"]
+    CHATAPI --> ORCH["Language and intent heuristics; conversation context"]
+    ORCH --> GEMINI["Gemini response generation"]
+    GEMINI --> STREAM["Stream response to the chat"]
+
+    MODULE --> DOCTOR["Crop Doctor"]
+    DOCTOR --> PHOTO["Upload plant photograph and add context"]
+    PHOTO --> PREDICT["POST /api/v1/predict"]
+    PHOTO --> ANALYZE["POST /api/v1/crop-doctor/analyze"]
+    PREDICT --> CANDIDATES["Candidate classes, scores, and image warnings"]
+    ANALYZE --> EXPLANATION["Gemini-assisted image-and-text response"]
+    CANDIDATES --> REVIEW["Review both outputs with uncertainty"]
+    EXPLANATION --> REVIEW
+
+    MODULE --> ATLAS["AGROVANTA Atlas"]
+    ATLAS --> LOCAL["Explore local map and bundled regional crop data"]
+    LOCAL --> ROADMAP["Review crop details and six-stage roadmap"]
+
+    MODULE --> CENTRE["Knowledge Centre"]
+    CENTRE --> SEARCH["Search or filter listed resources"]
+    SEARCH --> SOURCE["Open the attributed source"]
+
+    KCCUSER["Separate optional API caller"] --> KCCAPI["POST /api/v1/ask"]
+    KCCAPI --> RETRIEVE["SQLite FTS5 and BM25 historical candidates"]
+    RETRIEVE --> KCCNOTE["Historical, unverified records; not connected to the page"]
+```
 
 <h2 align="center"> Technology Stack</h2>
 

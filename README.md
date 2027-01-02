@@ -1,4 +1,4 @@
-<h1 align="center">🌱 AGROVANTA</h1>
+<h1 align="center"> AGROVANTA</h1>
 
 <h3 align="center">Farmer Advisory Chatbot Using Multilingual NLP</h3>
 
@@ -27,7 +27,7 @@
 
 ---
 
-<h2 align="center">🌾 About the Project</h2>
+<h2 align="center"> About the Project</h2>
 
 **AGROVANTA** is a research-oriented AI-assisted agricultural advisory platform developed to explore how multilingual natural language processing, image classification, and knowledge-based retrieval can be combined to make digital agricultural assistance more accessible.
 
@@ -53,7 +53,7 @@ The application integrates a React-based frontend with a FastAPI backend and sev
 
 ---
 
-<h2 align="center">🎯 Problem Statement</h2>
+<h2 align="center"> Problem Statement</h2>
 
 Agriculture depends on timely access to understandable and reliable information. Farmers may need assistance with crop symptoms, agricultural practices, and crop-specific questions, but language barriers and fragmented information sources can make access difficult.
 
@@ -91,7 +91,7 @@ The components remain independently implemented so their capabilities and limita
 
 ---
 
-<h2 align="center">🎯 Project Objectives</h2>
+<h2 align="center"> Project Objectives</h2>
 
 1. Develop an accessible web-based agricultural assistance platform.
 2. Support English, Bengali, Hindi, Telugu, Tamil, and Punjabi language codes.
@@ -105,7 +105,7 @@ The components remain independently implemented so their capabilities and limita
 
 ---
 
-<h2 align="center">✨ Features and Functional Modules</h2>
+<h2 align="center"> Features and Functional Modules</h2>
 
 ## 1. Multilingual Agricultural Assistant
 
@@ -188,7 +188,7 @@ It uses React, Vite, routing, and reusable interface components.
 
 ---
 
-<h2 align="center">🌐 Multilingual Language Support</h2>
+<h2 align="center"> Multilingual Language Support</h2>
 
 AGROVANTA defines the following language codes:
 
@@ -221,7 +221,7 @@ The presence of six language codes in the interface does not establish equivalen
 
 ---
 
-<h2 align="center">🏗️ System Architecture</h2>
+<h2 align="center"> System Architecture</h2>
 
 AGROVANTA follows a modular frontend-backend architecture. The backend coordinates conversational AI, image inference, and historical knowledge retrieval.
 
@@ -318,7 +318,7 @@ Agricultural question → tokenization → FTS5 search → BM25 ranking → meta
 
 ---
 
-<h2 align="center">🛠️ Technology Stack</h2>
+<h2 align="center"> Technology Stack</h2>
 
 | Category | Technology |
 |---|---|
@@ -349,7 +349,7 @@ Agricultural question → tokenization → FTS5 search → BM25 ranking → meta
 
 ---
 
-<h2 align="center">📂 Repository Structure</h2>
+<h2 align="center"> Repository Structure</h2>
 
 ```text
 AGROVANTA/
@@ -407,7 +407,7 @@ The clean repository snapshot does not contain tracked `datasets/` or `notebooks
 
 ---
 
-<h2 align="center">⚙️ Installation</h2>
+<h2 align="center"> Installation</h2>
 
 The following instructions use Windows CMD.
 
@@ -500,7 +500,7 @@ npm ci
 
 ---
 
-<h2 align="center">🚀 Running the Application</h2>
+<h2 align="center"> Running the Application</h2>
 
 ### Start the Backend
 
@@ -538,7 +538,7 @@ Vite normally serves the frontend on port 5173.
 
 ---
 
-<h2 align="center">🔌 API Documentation</h2>
+<h2 align="center"> API Documentation</h2>
 
 The FastAPI backend exposes endpoints for conversational AI, translation, plant-image inference, Crop Doctor, and historical KCC retrieval.
 
@@ -643,7 +643,7 @@ No API routes currently require authentication. CORS is restricted to configured
 
 ---
 
-<h2 align="center">🌿 Crop Doctor and Image Classification</h2>
+<h2 align="center"> Crop Doctor and Image Classification</h2>
 
 The image-related implementation contains two independent components:
 
@@ -702,7 +702,7 @@ OOD suspicion is raised using configured entropy, maximum-score, and image-quali
 
 ---
 
-<h2 align="center">📊 Dataset and Model Evaluation</h2>
+<h2 align="center"> Dataset and Model Evaluation</h2>
 
 ### PlantVillage Evaluation
 
@@ -739,7 +739,7 @@ References to PlantDoc in research documentation should be treated as background
 
 ---
 
-<h2 align="center">📚 KCC Knowledge Retrieval</h2>
+<h2 align="center"> KCC Knowledge Retrieval</h2>
 
 The KCC module is an optional local historical agricultural question-answer retrieval pilot.
 
@@ -787,7 +787,7 @@ Further reading:
 
 ---
 
-<h2 align="center">💬 Multilingual NLP and Conversational Processing</h2>
+<h2 align="center"> Multilingual NLP and Conversational Processing</h2>
 
 The conversational system combines language heuristics, agricultural intent handling, contextual information, and Gemini-assisted response generation.
 
@@ -813,7 +813,7 @@ This is a prompt-and-heuristic orchestration system. Automated test results do n
 
 ---
 
-<h2 align="center">🧪 Testing and Verification</h2>
+<h2 align="center"> Testing and Verification</h2>
 
 ### Backend Tests
 
@@ -849,7 +849,7 @@ These results do not establish live Gemini functionality, production deployment 
 
 ---
 
-<h2 align="center">🔬 Research and Evaluation</h2>
+<h2 align="center"> Research and Evaluation</h2>
 
 **Research Title:** Farmer Advisory Chatbot Using Multilingual NLP
 
@@ -869,7 +869,7 @@ The research distinguishes implemented functionality from repository-reported ex
 
 ---
 
-<h2 align="center">⚠️ Limitations</h2>
+<h2 align="center"> Limitations</h2>
 
 1. Image evaluation is based on offline PlantVillage-style held-out evidence.
 2. Softmax scores are uncalibrated.
@@ -885,7 +885,7 @@ The research distinguishes implemented functionality from repository-reported ex
 
 ---
 
-<h2 align="center">🚀 Future Scope</h2>
+<h2 align="center"> Future Scope</h2>
 
 Potential future improvements include:
 
@@ -903,7 +903,7 @@ Potential future improvements include:
 
 ---
 
-<h2 align="center">🔐 Security and Responsible Use</h2>
+<h2 align="center"> Security and Responsible Use</h2>
 
 - Never commit API keys, credentials, or `.env` values.
 - Store Gemini credentials in environment variables.
@@ -916,7 +916,7 @@ Potential future improvements include:
 
 ---
 
-<h2 align="center">📄 License</h2>
+<h2 align="center"> License</h2>
 
 AGROVANTA source code is distributed under the [MIT License](LICENSE).
 
@@ -924,7 +924,7 @@ Third-party datasets, models, and external resources may have separate license a
 
 ---
 
-<h2 align="center">🙏 Acknowledgements</h2>
+<h2 align="center"> Acknowledgements</h2>
 
 The project acknowledges:
 
@@ -938,7 +938,7 @@ The project acknowledges:
 
 ---
 
-<h2 align="center">🌱 AGROVANTA</h2>
+<h2 align="center"> AGROVANTA</h2>
 
 <p align="center">
   <strong>Exploring accessible, multilingual AI-assisted agricultural support.</strong>
